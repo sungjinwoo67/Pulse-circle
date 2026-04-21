@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Allow HTTPS to any domain (required for global leaderboard API) -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <!--
+        When you deploy to production, add your server domain here:
+        <domain-config cleartextTrafficPermitted="false">
+            <domain includeSubdomains="true">YOUR-APP.replit.app</domain>
+        </domain-config>
+    -->
+</network-security-config>

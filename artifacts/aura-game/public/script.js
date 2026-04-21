@@ -112,15 +112,26 @@ function getLeaderboard(){
 // ═══════════════════════════════════════════════════
 //  GLOBAL LEADERBOARD
 // ═══════════════════════════════════════════════════
+// When running as a native Capacitor app, set this to your deployed URL:
+//   e.g. 'https://my-aura-game.replit.app'
+// Leave empty ('') when running in a browser (uses relative path).
+const NATIVE_API_BASE = (function(){
+  try {
+    return (window.Capacitor && window.Capacitor.isNativePlatform())
+      ? '' // TODO: replace with your production URL, e.g. 'https://YOUR-APP.replit.app'
+      : '';
+  } catch(_){ return ''; }
+})();
+
 function fetchGlobalLeaderboard(){
-  return fetch('/api/leaderboard')
+  return fetch(NATIVE_API_BASE + '/api/leaderboard')
     .then(function(r){ return r.ok ? r.json() : []; })
     .catch(function(){ return []; });
 }
 
 function submitGlobalScore(score){
   if(score <= 0) return;
-  fetch('/api/leaderboard', {
+  fetch(NATIVE_API_BASE + '/api/leaderboard', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: PLAYER_NAME, score: score }),
