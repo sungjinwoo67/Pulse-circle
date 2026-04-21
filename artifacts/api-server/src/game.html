@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Aura Control</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f0f;
+    --fg: #e8e8e8;
+    --accent: #00e5ff;
+    --glow: #00e5ff88;
+    --arc: #00ff88;
+    --pointer: #ffffff;
+    --state-color: #00e5ff;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  #app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    position: relative;
+  }
+
+  /* ───────── SCREENS ───────── */
+  .screen {
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+    padding: 20px;
+    position: absolute; top: 0; left: 0;
+  }
+  .screen.active { display: flex; }
+
+  /* ───────── HOME ───────── */
+  #home-screen { gap: 18px; }
+
+  .game-title {
+    font-size: clamp(2.2rem, 8vw, 4rem);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: 0 0 30px var(--glow), 0 0 60px var(--glow);
+    animation: titlePulse 3s ease-in-out infinite;
+  }
+  @keyframes titlePulse {
+    0%, 100% { text-shadow: 0 0 20px var(--glow), 0 0 40px var(--glow); }
+    50% { text-shadow: 0 0 40px var(--glow), 0 0 80px var(--glow), 0 0 120px var(--glow); }
+  }
+
+  .subtitle {
+    font-size: 0.85rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #888;
+  }
+
+  .player-info {
+    display: flex; align-items: center; gap: 16px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 14px 22px;
+    width: min(380px, 90vw);
+  }
+
+  .rank-badge {
+    font-size: 2rem; font-weight: 900;
+    color: var(--accent);
+    text-shadow: 0 0 20px var(--glow);
+    min-width: 40px; text-align: center;
+  }
+
+  .player-stats { flex: 1; }
+  .player-level { font-size: 0.75rem; color: #888; letter-spacing: 0.15em; }
+  .player-name-row { font-size: 1.1rem; font-weight: 700; margin: 2px 0; }
+
+  .xp-bar-wrap { height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .xp-bar-fill {
+    height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent), #7c3aed);
+    transition: width 0.4s ease;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .xp-text { font-size: 0.7rem; color: #666; margin-top: 3px; }
+
+  .aura-preview {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; color: var(--accent); letter-spacing: 0.1em;
+    position: relative;
+    cursor: pointer;
+  }
+  .aura-preview::after {
+    content: '';
+    position: absolute; inset: -6px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background: radial-gradient(circle, var(--glow) 0%, transparent 70%) border-box;
+    animation: auraGlow 2s ease-in-out infinite;
+  }
+  @keyframes auraGlow {
+    0%, 100% { opacity: 0.5; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.05); }
+  }
+
+  .btn {
+    display: flex; align-items: center; justify-content: center;
+    padding: 14px 36px;
+    border-radius: 50px;
+    font-size: 1rem; font-weight: 700;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    border: none; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    width: min(320px, 85vw);
+  }
+  .btn:active { transform: scale(0.96); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 0 20px var(--glow), 0 4px 20px rgba(0,229,255,0.3);
+  }
+  .btn-primary:hover { box-shadow: 0 0 30px var(--glow), 0 4px 30px rgba(0,229,255,0.5); transform: scale(1.02); }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .leaderboard-section {
+    width: min(380px, 90vw);
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .lb-title {
+    font-size: 0.7rem; letter-spacing: 0.2em; color: #555;
+    text-transform: uppercase; margin-bottom: 10px;
+  }
+  .lb-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 0.88rem;
+  }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-rank { color: #555; min-width: 22px; font-size: 0.75rem; }
+  .lb-score { margin-left: auto; color: var(--accent); font-weight: 700; }
+  .lb-empty { color: #444; font-size: 0.82rem; text-align: center; padding: 8px 0; }
+
+  /* ───────── GAME SCREEN ───────── */
+  #game-screen {
+    gap: 0;
+    justify-content: flex-start;
+  }
+
+  .game-hud {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    width: 100%; padding: 16px 20px 0;
+    z-index: 10;
+  }
+
+  .hud-block { display: flex; flex-direction: column; }
+  .hud-label { font-size: 0.6rem; letter-spacing: 0.2em; color: #555; text-transform: uppercase; }
+  .hud-value { font-size: 1.6rem; font-weight: 800; color: var(--fg); line-height: 1.1; }
+  .hud-streak { color: #ffd700; }
+
+  .state-indicator {
+    font-size: 0.65rem; letter-spacing: 0.2em; text-transform: uppercase;
+    padding: 4px 12px; border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--state-color);
+    background: rgba(0,0,0,0.4);
+    align-self: center;
+    transition: color 0.3s, border-color 0.3s;
+  }
+
+  .arena-wrap {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    width: 100%;
+  }
+
+  #game-canvas {
+    display: block;
+    cursor: crosshair;
+    border-radius: 50%;
+  }
+
+  /* ───────── FEEDBACK OVERLAYS ───────── */
+  #feedback-text {
+    position: absolute;
+    font-size: clamp(1.8rem, 6vw, 2.8rem);
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    pointer-events: none;
+    opacity: 0;
+    transition: none;
+    z-index: 100;
+    text-shadow: 0 0 20px currentColor;
+  }
+  #feedback-text.show-perfect {
+    color: #00ff88;
+    animation: feedbackPerfect 0.4s forwards;
+  }
+  #feedback-text.show-miss {
+    color: #ff3366;
+    animation: feedbackMiss 0.35s forwards;
+  }
+  @keyframes feedbackPerfect {
+    0% { opacity: 1; transform: scale(1); }
+    40% { opacity: 1; transform: scale(1.15); }
+    100% { opacity: 0; transform: scale(1.05) translateY(-20px); }
+  }
+  @keyframes feedbackMiss {
+    0% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.9) translateY(10px); }
+  }
+
+  #state-flash {
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 200;
+    opacity: 0;
+  }
+  #state-flash.flash { animation: stateFlash 0.18s forwards; }
+  @keyframes stateFlash {
+    0% { opacity: 0.35; }
+    100% { opacity: 0; }
+  }
+
+  #state-name-popup {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(1.4rem, 5vw, 2.2rem);
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    pointer-events: none;
+    z-index: 300;
+    opacity: 0;
+    text-shadow: 0 0 30px currentColor;
+  }
+  #state-name-popup.show { animation: stateNamePop 1.2s forwards; }
+  @keyframes stateNamePop {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+    20% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+    60% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); }
+  }
+
+  #awakened-banner {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(1.4rem, 5vw, 2.4rem);
+    font-weight: 900; text-align: center;
+    pointer-events: none; z-index: 400;
+    opacity: 0; color: #ffd700;
+    text-shadow: 0 0 30px #ffd700, 0 0 60px #ff8c00;
+  }
+  #awakened-banner.show { animation: awakenedBanner 1.4s forwards; }
+  @keyframes awakenedBanner {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+    25% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+    65% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+  }
+
+  .awakened-mode .game-hud { border-bottom: 1px solid rgba(255,215,0,0.15); }
+
+  /* ───────── GAME OVER ───────── */
+  #gameover-screen { gap: 20px; }
+
+  .go-title {
+    font-size: clamp(1.8rem, 7vw, 3.2rem);
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    color: #ff3366;
+    text-shadow: 0 0 30px #ff336688;
+  }
+
+  .go-score-block {
+    text-align: center;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 20px;
+    padding: 24px 36px;
+    width: min(360px, 88vw);
+  }
+  .go-score-label { font-size: 0.65rem; letter-spacing: 0.2em; color: #555; text-transform: uppercase; }
+  .go-score-value { font-size: clamp(2.8rem, 10vw, 4.5rem); font-weight: 900; color: var(--accent); line-height: 1; text-shadow: 0 0 30px var(--glow); }
+  .go-best { font-size: 0.85rem; color: #888; margin-top: 4px; }
+  .go-xp { font-size: 0.85rem; color: #00ff88; margin-top: 8px; font-weight: 700; }
+
+  .go-buttons { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; }
+
+  /* ───────── AURA MENU ───────── */
+  #aura-screen { gap: 16px; }
+
+  .aura-title {
+    font-size: clamp(1.5rem, 6vw, 2.5rem);
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    text-shadow: 0 0 20px var(--glow);
+  }
+
+  .aura-list {
+    display: flex; flex-direction: column; gap: 10px;
+    width: min(380px, 90vw);
+    max-height: 55vh;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .aura-list::-webkit-scrollbar { width: 4px; }
+  .aura-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+  .aura-card {
+    display: flex; align-items: center; gap: 14px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .aura-card:hover { border-color: rgba(255,255,255,0.2); }
+  .aura-card.selected { border-color: var(--accent); background: rgba(0,229,255,0.06); }
+  .aura-card.locked { opacity: 0.45; cursor: default; }
+
+  .aura-dot {
+    width: 44px; height: 44px; border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: 0 0 12px 2px var(--aura-glow, transparent);
+  }
+  .aura-info { flex: 1; }
+  .aura-name { font-weight: 700; font-size: 0.95rem; }
+  .aura-req { font-size: 0.72rem; color: #666; margin-top: 2px; }
+  .aura-badge {
+    font-size: 0.65rem; letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 20px;
+  }
+  .aura-badge.equipped { background: rgba(0,229,255,0.15); color: var(--accent); border: 1px solid var(--accent); }
+  .aura-badge.locked-badge { background: rgba(255,255,255,0.05); color: #555; border: 1px solid rgba(255,255,255,0.1); }
+  .aura-badge.equip { background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+
+  /* ───────── PARTICLES ───────── */
+  #particle-layer {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    overflow: hidden;
+  }
+
+  /* ───────── SCANLINE ───────── */
+  #scanline {
+    position: fixed;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+    pointer-events: none;
+    z-index: 150;
+    opacity: 0;
+    top: -4px;
+  }
+  #scanline.scanning { animation: scanlineAnim 1.8s linear; }
+  @keyframes scanlineAnim {
+    0% { top: -4px; opacity: 0; }
+    5% { opacity: 1; }
+    95% { opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+  }
+
+  /* ───────── MISC ───────── */
+  .screen-shake { animation: screenShake 0.08s ease-in-out 3; }
+  @keyframes screenShake {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-4px, 2px); }
+    75% { transform: translate(4px, -2px); }
+  }
+
+  #level-up-popup {
+    position: fixed; top: 20%; left: 50%;
+    transform: translateX(-50%);
+    font-size: 1.2rem; font-weight: 800;
+    letter-spacing: 0.15em;
+    color: #ffd700;
+    text-shadow: 0 0 20px #ffd700;
+    pointer-events: none;
+    z-index: 500;
+    opacity: 0;
+  }
+  #level-up-popup.show { animation: lvlUpPop 1.6s forwards; }
+  @keyframes lvlUpPop {
+    0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+    20% { opacity: 1; transform: translateX(-50%) translateY(0); }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-30px); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HOME -->
+  <div id="home-screen" class="screen active">
+    <div class="game-title">Aura Control</div>
+    <div class="subtitle">Timing · Mastery · Ascension</div>
+
+    <div class="player-info">
+      <div class="rank-badge" id="home-rank">F</div>
+      <div class="player-stats">
+        <div class="player-level" id="home-level">LEVEL 1</div>
+        <div class="player-name-row" id="home-xp-label">XP 0 / 20</div>
+        <div class="xp-bar-wrap"><div class="xp-bar-fill" id="home-xp-bar" style="width:0%"></div></div>
+      </div>
+      <div class="aura-preview" id="home-aura-preview" onclick="showScreen('aura-screen')">
+        <span id="home-aura-label">DEFAULT</span>
+      </div>
+    </div>
+
+    <div class="leaderboard-section">
+      <div class="lb-title">Top Scores</div>
+      <div id="lb-rows"></div>
+    </div>
+
+    <button class="btn btn-primary" onclick="startGame()">PLAY</button>
+    <button class="btn btn-secondary" onclick="showScreen('aura-screen')">AURAS</button>
+  </div>
+
+  <!-- GAME -->
+  <div id="game-screen" class="screen">
+    <div class="game-hud">
+      <div class="hud-block">
+        <div class="hud-label">Score</div>
+        <div class="hud-value" id="hud-score">0</div>
+      </div>
+      <div class="state-indicator" id="state-indicator">NORMAL</div>
+      <div class="hud-block" style="align-items:flex-end">
+        <div class="hud-label">Streak</div>
+        <div class="hud-value hud-streak" id="hud-streak">0</div>
+      </div>
+    </div>
+    <div class="arena-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="feedback-text">PERFECT</div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="gameover-screen" class="screen">
+    <div class="go-title">GAME OVER</div>
+    <div class="go-score-block">
+      <div class="go-score-label">Final Score</div>
+      <div class="go-score-value" id="go-score">0</div>
+      <div class="go-best" id="go-best"></div>
+      <div class="go-xp" id="go-xp"></div>
+    </div>
+    <div class="go-buttons">
+      <button class="btn btn-primary" onclick="startGame()">PLAY AGAIN</button>
+      <button class="btn btn-secondary" onclick="showScreen('home-screen'); refreshHome();">HOME</button>
+      <button class="btn btn-secondary" onclick="shareScore()">SHARE SCORE</button>
+    </div>
+  </div>
+
+  <!-- AURA MENU -->
+  <div id="aura-screen" class="screen">
+    <div class="aura-title">AURAS</div>
+    <div class="aura-list" id="aura-list"></div>
+    <button class="btn btn-secondary" onclick="showScreen('home-screen'); refreshHome();">BACK</button>
+  </div>
+
+</div>
+
+<!-- Overlays -->
+<div id="state-flash"></div>
+<div id="state-name-popup"></div>
+<div id="awakened-banner">🔥 AWAKENED 🔥</div>
+<div id="level-up-popup">LEVEL UP!</div>
+<div id="particle-layer"></div>
+<div id="scanline"></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  CONSTANTS & CONFIG
+// ═══════════════════════════════════════════════════
+const RANKS = ['F','E','D','C','B','A','S'];
+const STATES = ['NORMAL','REVERSE','BURST','SHRINK','DECOY'];
+
+const AURAS_DEF = [
+  { id:'default', name:'Default', req:1, color:'#00e5ff', glow:'#00e5ff66', accent:'#00e5ff', bg:'#0f0f0f' },
+  { id:'blue',    name:'Blue',    req:3, color:'#3b82f6', glow:'#3b82f666', accent:'#60a5fa', bg:'#0a0f18' },
+  { id:'red',     name:'Red',     req:5, color:'#ef4444', glow:'#ef444466', accent:'#f87171', bg:'#180a0a' },
+  { id:'lightning', name:'Lightning', req:8, color:'#fbbf24', glow:'#fbbf2466', accent:'#fde68a', bg:'#0f0e00' },
+];
+
+// ═══════════════════════════════════════════════════
+//  LOCAL STORAGE
+// ═══════════════════════════════════════════════════
+function save(key, val){ try{ localStorage.setItem('aura_'+key, JSON.stringify(val)); }catch(e){} }
+function load(key, def){ try{ const v=localStorage.getItem('aura_'+key); return v!==null?JSON.parse(v):def; }catch(e){ return def; } }
+
+let playerData = {
+  level: load('level', 1),
+  xp: load('xp', 0),
+  bestScore: load('bestScore', 0),
+  selectedAura: load('selectedAura', 'default'),
+  scores: load('scores', []),
+};
+
+function savePlayerData(){
+  save('level', playerData.level);
+  save('xp', playerData.xp);
+  save('bestScore', playerData.bestScore);
+  save('selectedAura', playerData.selectedAura);
+  save('scores', playerData.scores);
+}
+
+function getRank(level){
+  if(level >= 25) return 'S';
+  if(level >= 18) return 'A';
+  if(level >= 12) return 'B';
+  if(level >= 8)  return 'C';
+  if(level >= 5)  return 'D';
+  if(level >= 3)  return 'E';
+  return 'F';
+}
+
+function xpForLevel(l){ return 20 + l * 5; }
+
+function addXP(amount){
+  let leveled = false;
+  playerData.xp += amount;
+  while(playerData.xp >= xpForLevel(playerData.level)){
+    playerData.xp -= xpForLevel(playerData.level);
+    playerData.level++;
+    leveled = true;
+  }
+  savePlayerData();
+  return leveled;
+}
+
+// ═══════════════════════════════════════════════════
+//  LEADERBOARD PLACEHOLDERS
+// ═══════════════════════════════════════════════════
+function submitScore(score){
+  let scores = playerData.scores;
+  scores.push(score);
+  scores.sort((a,b)=>b-a);
+  scores = scores.slice(0,5);
+  playerData.scores = scores;
+  if(score > playerData.bestScore) playerData.bestScore = score;
+  savePlayerData();
+}
+
+function getLeaderboard(){
+  return playerData.scores.slice();
+}
+
+// ═══════════════════════════════════════════════════
+//  SCREEN MANAGEMENT
+// ═══════════════════════════════════════════════════
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function refreshHome(){
+  const aura = AURAS_DEF.find(a=>a.id===playerData.selectedAura) || AURAS_DEF[0];
+  document.getElementById('home-rank').textContent = getRank(playerData.level);
+  document.getElementById('home-rank').style.color = aura.color;
+  document.getElementById('home-rank').style.textShadow = `0 0 20px ${aura.glow}`;
+  document.getElementById('home-level').textContent = `LEVEL ${playerData.level}`;
+  const needed = xpForLevel(playerData.level);
+  document.getElementById('home-xp-label').textContent = `XP ${playerData.xp} / ${needed}`;
+  document.getElementById('home-xp-bar').style.width = (playerData.xp/needed*100)+'%';
+  document.getElementById('home-xp-bar').style.background = `linear-gradient(90deg, ${aura.color}, #7c3aed)`;
+  document.getElementById('home-aura-label').textContent = aura.name.toUpperCase();
+  document.getElementById('home-aura-preview').style.borderColor = aura.color;
+  document.getElementById('home-aura-preview').style.color = aura.color;
+  document.getElementById('home-aura-preview').style.boxShadow = `0 0 20px ${aura.glow}`;
+
+  // leaderboard
+  const rows = document.getElementById('lb-rows');
+  const lb = getLeaderboard();
+  if(lb.length === 0){
+    rows.innerHTML = '<div class="lb-empty">No scores yet. Play to set a record!</div>';
+  } else {
+    rows.innerHTML = lb.map((s,i)=>`
+      <div class="lb-row">
+        <span class="lb-rank">#${i+1}</span>
+        <span>You</span>
+        <span class="lb-score">${s}</span>
+      </div>`).join('');
+  }
+  renderAuraMenu();
+}
+
+function renderAuraMenu(){
+  const list = document.getElementById('aura-list');
+  list.innerHTML = AURAS_DEF.map(a=>{
+    const unlocked = playerData.level >= a.req;
+    const equipped = playerData.selectedAura === a.id;
+    let badge = '';
+    if(equipped) badge = '<span class="aura-badge equipped">EQUIPPED</span>';
+    else if(!unlocked) badge = `<span class="aura-badge locked-badge">LVL ${a.req}</span>`;
+    else badge = '<span class="aura-badge equip">EQUIP</span>';
+    return `<div class="aura-card ${equipped?'selected':''} ${!unlocked?'locked':''}" 
+      onclick="${unlocked && !equipped ? `equipAura('${a.id}')` : ''}">
+      <div class="aura-dot" style="background:radial-gradient(circle at 40% 40%, ${a.color}, #111); --aura-glow:${a.glow}; box-shadow: 0 0 16px ${a.glow}"></div>
+      <div class="aura-info">
+        <div class="aura-name">${a.name} Aura</div>
+        <div class="aura-req">Requires Level ${a.req}</div>
+      </div>
+      ${badge}
+    </div>`;
+  }).join('');
+}
+
+function equipAura(id){
+  playerData.selectedAura = id;
+  savePlayerData();
+  applyAura(id);
+  renderAuraMenu();
+  refreshHome();
+}
+
+function applyAura(id){
+  const aura = AURAS_DEF.find(a=>a.id===id) || AURAS_DEF[0];
+  document.documentElement.style.setProperty('--accent', aura.color);
+  document.documentElement.style.setProperty('--glow', aura.glow);
+}
+
+// ═══════════════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════════════
+let game = null;
+
+function startGame(){
+  showScreen('game-screen');
+  if(game) game.destroy();
+  game = new AuraGame();
+  game.start();
+}
+
+// ═══════════════════════════════════════════════════
+//  GAME ENGINE
+// ═══════════════════════════════════════════════════
+class AuraGame {
+  constructor(){
+    this.canvas = document.getElementById('game-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.raf = null;
+    this.running = false;
+
+    // layout
+    this.resize();
+    this.resizeHandler = ()=>this.resize();
+    window.addEventListener('resize', this.resizeHandler);
+
+    // game data
+    this.score = 0;
+    this.streak = 0;
+    this.sessionXp = 0;
+    this.missed = 0;
+    this.maxMisses = 3;
+
+    // pointer
+    this.angle = 0;          // 0 = top (12 o'clock), clockwise
+    this.direction = 1;      // 1 = CW, -1 = CCW
+
+    // arc
+    this.arcStart = 0;
+    this.arcSize = 60;
+    this.arcSizeTarget = 60;
+
+    // awakened
+    this.awakeMode = false;
+
+    // state
+    this.currentState = 'NORMAL';
+    this.stateTimer = 0;
+    this.stateInterval = randomBetween(8000, 15000);
+    this.burstClock = 0;
+    this.burstPhase = 0;
+    this.glitchOffset = {x:0, y:0};
+    this.decoyArcStart = 0;
+
+    // input
+    this.held = false;
+    this.lastTime = null;
+
+    // particles
+    this.particles = [];
+    this.particleTimer = 0;
+
+    // aura
+    this.aura = AURAS_DEF.find(a=>a.id===playerData.selectedAura) || AURAS_DEF[0];
+
+    // breathing
+    this.breathPhase = 0;
+  }
+
+  resize(){
+    const size = Math.min(window.innerWidth * 0.92, window.innerHeight * 0.70, 520);
+    this.canvas.width = size;
+    this.canvas.height = size;
+    this.cx = size / 2;
+    this.cy = size / 2;
+    this.R = size * 0.44;
+  }
+
+  start(){
+    this.running = true;
+    this.newArc();
+    this.bindInput();
+    this.raf = requestAnimationFrame(t => this.loop(t));
+  }
+
+  destroy(){
+    this.running = false;
+    if(this.raf) cancelAnimationFrame(this.raf);
+    this.unbindInput();
+    window.removeEventListener('resize', this.resizeHandler);
+  }
+
+  bindInput(){
+    this._onDown = () => this.onDown();
+    this._onUp = () => this.onUp();
+    this.canvas.addEventListener('mousedown', this._onDown);
+    this.canvas.addEventListener('touchstart', this._onDown, {passive:true});
+    document.addEventListener('mouseup', this._onUp);
+    document.addEventListener('touchend', this._onUp);
+    this.canvas.addEventListener('contextmenu', e=>e.preventDefault());
+  }
+
+  unbindInput(){
+    this.canvas.removeEventListener('mousedown', this._onDown);
+    this.canvas.removeEventListener('touchstart', this._onDown);
+    document.removeEventListener('mouseup', this._onUp);
+    document.removeEventListener('touchend', this._onUp);
+  }
+
+  onDown(){ this.held = true; }
+
+  onUp(){
+    if(!this.held) return;
+    this.held = false;
+    this.checkHit();
+  }
+
+  // ─── DIFFICULTY ───
+  get level(){ return playerData.level; }
+
+  get baseSpeed(){
+    const spd = 90 + (this.level - 1) * 10;
+    return Math.min(spd, 300);
+  }
+
+  get arcBaseSize(){
+    const s = 60 - (this.level - 1) * 3;
+    return Math.max(s, 20);
+  }
+
+  // ─── ARC ───
+  newArc(){
+    this.arcStart = Math.random() * 360;
+    this.arcSizeTarget = this.arcBaseSize * (this.awakeMode ? 0.85 : 1);
+    if(this.currentState !== 'SHRINK') this.arcSize = this.arcSizeTarget;
+    if(this.currentState === 'DECOY'){
+      this.decoyArcStart = (this.arcStart + 90 + Math.random()*80) % 360;
+    }
+  }
+
+  // ─── HIT CHECK ───
+  checkHit(){
+    let a = ((this.angle % 360) + 360) % 360;
+    let s = ((this.arcStart % 360) + 360) % 360;
+    let e = (s + this.arcSize) % 360;
+
+    let hit;
+    if(s <= e){
+      hit = a >= s && a <= e;
+    } else {
+      hit = a >= s || a <= e;
+    }
+
+    if(hit){
+      this.onPerfect();
+    } else {
+      this.onMiss();
+    }
+  }
+
+  onPerfect(){
+    this.streak++;
+    const mult = this.awakeMode ? 2 : 1;
+    const baseXp = 2;
+    const streakBonus = Math.floor(this.streak / 3);
+    const xpGain = (baseXp + streakBonus) * mult;
+
+    this.score += (10 + streakBonus * 5) * mult;
+    this.sessionXp += xpGain;
+
+    const leveled = addXP(xpGain);
+    if(leveled) this.showLevelUp();
+
+    this.updateHUD();
+    this.showFeedback('PERFECT');
+    this.spawnPerfectParticles();
+    this.newArc();
+
+    // Check awakened
+    if(this.streak >= 5 && !this.awakeMode){
+      this.awakeMode = true;
+      this.showAwakened();
+      document.getElementById('game-screen').classList.add('awakened-mode');
+    }
+  }
+
+  onMiss(){
+    this.missed++;
+    this.streak = 0;
+    this.awakeMode = false;
+    document.getElementById('game-screen').classList.remove('awakened-mode');
+    this.updateHUD();
+    this.showFeedback('MISS');
+    this.shakeScreen();
+    this.newArc();
+
+    if(this.missed >= this.maxMisses){
+      setTimeout(()=>this.gameOver(), 300);
+    }
+  }
+
+  gameOver(){
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    this.unbindInput();
+    document.getElementById('game-screen').classList.remove('awakened-mode');
+
+    submitScore(this.score);
+    const isNewBest = this.score === playerData.bestScore;
+
+    document.getElementById('go-score').textContent = this.score;
+    document.getElementById('go-best').textContent = isNewBest
+      ? '🏆 New Best Score!'
+      : `Best: ${playerData.bestScore}`;
+    document.getElementById('go-xp').textContent = `+${this.sessionXp} XP gained`;
+    showScreen('gameover-screen');
+  }
+
+  // ─── MAIN LOOP ───
+  loop(ts){
+    if(!this.running) return;
+    const dt = this.lastTime !== null ? Math.min(ts - this.lastTime, 50) : 16;
+    this.lastTime = ts;
+
+    this.update(dt);
+    this.draw();
+
+    this.raf = requestAnimationFrame(t=>this.loop(t));
+  }
+
+  update(dt){
+    const dtS = dt / 1000;
+
+    // state timer
+    this.stateTimer += dt;
+    if(this.stateTimer >= this.stateInterval){
+      this.stateTimer = 0;
+      this.stateInterval = randomBetween(8000, 15000);
+      this.switchState();
+    }
+
+    // speed calc
+    let speed = this.baseSpeed * (this.awakeMode ? 1.4 : 1);
+
+    // level ≥ 8 spike chance (evaluated per transition, not per frame)
+    if(this.level >= 8 && Math.random() < 0.0002) speed *= 1.3;
+
+    if(this.currentState === 'BURST'){
+      this.burstClock += dt;
+      const burstT = (this.burstClock % 1200) / 1200;
+      const burstMod = 1 + Math.sin(burstT * Math.PI * 2) * 0.6;
+      speed *= burstMod;
+    }
+
+    if(this.currentState === 'REVERSE') this.direction = -1;
+    else this.direction = 1;
+
+    this.angle += speed * dtS * this.direction;
+    this.angle = ((this.angle % 360) + 360) % 360;
+
+    // shrink
+    if(this.currentState === 'SHRINK'){
+      this.arcSize = Math.max(
+        this.arcSizeTarget * 0.5,
+        this.arcSize - 4 * dtS
+      );
+    } else {
+      if(this.arcSize !== this.arcSizeTarget){
+        this.arcSize += (this.arcSizeTarget - this.arcSize) * 0.05;
+      }
+    }
+
+    // breathing
+    this.breathPhase += dtS * 0.8;
+
+    // glitch (DECOY)
+    if(this.currentState === 'DECOY' && Math.random() < 0.05){
+      this.glitchOffset = { x: (Math.random()-0.5)*3, y: (Math.random()-0.5)*3 };
+    } else if(this.currentState !== 'DECOY'){
+      this.glitchOffset = {x:0, y:0};
+    }
+
+    // particles
+    this.particleTimer += dt;
+    if(this.awakeMode && this.particleTimer > 60){
+      this.particleTimer = 0;
+      this.spawnAmbientParticle();
+    }
+    this.particles = this.particles.filter(p=>{
+      p.life -= dtS;
+      p.x += p.vx * dtS;
+      p.y += p.vy * dtS;
+      p.vy += 40 * dtS;
+      return p.life > 0;
+    });
+  }
+
+  // ─── DRAWING ───
+  draw(){
+    const ctx = this.ctx;
+    const {cx, cy, R} = this;
+    const size = this.canvas.width;
+
+    ctx.clearRect(0, 0, size, size);
+
+    // background
+    ctx.save();
+    ctx.translate(cx + this.glitchOffset.x, cy + this.glitchOffset.y);
+
+    // outer glow ring
+    const breath = 0.5 + 0.5 * Math.sin(this.breathPhase * (this.currentState === 'NORMAL' ? 1 : 1.8));
+    const glowR = R + 6 + breath * 8;
+    const grad = ctx.createRadialGradient(0,0, R-8, 0,0, glowR+20);
+    grad.addColorStop(0, this.stateColor(0.4));
+    grad.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(0, 0, glowR+20, 0, Math.PI*2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // main circle
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI*2);
+    ctx.strokeStyle = this.stateColor(0.3 + breath * 0.15);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // inner ring
+    ctx.beginPath();
+    ctx.arc(0, 0, R - 16, 0, Math.PI*2);
+    ctx.strokeStyle = this.stateColor(0.1);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // perfect arc
+    this.drawArc(ctx, R, false);
+
+    // decoy arc
+    if(this.currentState === 'DECOY'){
+      ctx.globalAlpha = 0.25 + 0.15*Math.sin(Date.now()/200);
+      this.drawDecoyArc(ctx, R);
+      ctx.globalAlpha = 1;
+    }
+
+    // pointer
+    this.drawPointer(ctx, R);
+
+    ctx.restore();
+
+    // particles
+    this.drawParticles(ctx);
+  }
+
+  drawArc(ctx, R, isDecoy){
+    const startRad = degToRad(this.arcStart - 90);
+    const endRad = degToRad(this.arcStart + this.arcSize - 90);
+
+    // arc glow
+    ctx.beginPath();
+    ctx.arc(0, 0, R, startRad, endRad);
+    ctx.strokeStyle = '#00ff88';
+    ctx.lineWidth = 12;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#00ff88';
+    ctx.shadowBlur = 20;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R, startRad, endRad);
+    ctx.strokeStyle = '#aaffcc';
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.lineCap = 'butt';
+  }
+
+  drawDecoyArc(ctx, R){
+    const startRad = degToRad(this.decoyArcStart - 90);
+    const endRad = degToRad(this.decoyArcStart + this.arcSize - 90);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R, startRad, endRad);
+    ctx.strokeStyle = '#ff6633';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#ff6633';
+    ctx.shadowBlur = 15;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.lineCap = 'butt';
+  }
+
+  drawPointer(ctx, R){
+    const rad = degToRad(this.angle - 90);
+    const px = Math.cos(rad) * R;
+    const py = Math.sin(rad) * R;
+
+    // trail
+    for(let i=1; i<=6; i++){
+      const trailAngle = this.angle - this.direction * i * 6;
+      const tr = degToRad(trailAngle - 90);
+      const tx = Math.cos(tr) * R;
+      const ty = Math.sin(tr) * R;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 4 - i*0.4, 0, Math.PI*2);
+      ctx.fillStyle = this.stateColor(0.06 * (7-i));
+      ctx.fill();
+    }
+
+    // pointer dot
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI*2);
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = this.stateColor(1);
+    ctx.shadowBlur = 18;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.beginPath();
+    ctx.arc(px, py, 5, 0, Math.PI*2);
+    ctx.fillStyle = this.stateColor(1);
+    ctx.fill();
+
+    // center dot
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI*2);
+    ctx.fillStyle = this.stateColor(0.5);
+    ctx.fill();
+  }
+
+  drawParticles(ctx){
+    this.particles.forEach(p=>{
+      const alpha = p.life / p.maxLife;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI*2);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 6;
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  stateColor(alpha=1){
+    const colors = {
+      NORMAL:  `rgba(0,229,255,${alpha})`,
+      REVERSE: `rgba(255,0,100,${alpha})`,
+      BURST:   `rgba(255,165,0,${alpha})`,
+      SHRINK:  `rgba(160,60,255,${alpha})`,
+      DECOY:   `rgba(0,229,255,${alpha})`,
+    };
+    return colors[this.currentState] || `rgba(0,229,255,${alpha})`;
+  }
+
+  // ─── STATE SWITCHING ───
+  switchState(){
+    const available = STATES.filter(s=>s!==this.currentState);
+    const next = available[Math.floor(Math.random()*available.length)];
+
+    // flash overlay
+    const flash = document.getElementById('state-flash');
+    flash.style.background = this.stateColor(1);
+    flash.classList.remove('flash');
+    void flash.offsetWidth;
+    flash.classList.add('flash');
+
+    // popup
+    const popup = document.getElementById('state-name-popup');
+    popup.textContent = next;
+    popup.style.color = this.stateColorForState(next, 1);
+    popup.classList.remove('show');
+    void popup.offsetWidth;
+    popup.classList.add('show');
+
+    this.currentState = next;
+    this.burstClock = 0;
+
+    // UI indicator
+    const indicator = document.getElementById('state-indicator');
+    indicator.textContent = next;
+    indicator.style.color = this.stateColorForState(next, 1);
+    indicator.style.borderColor = this.stateColorForState(next, 0.4);
+
+    // reset shrink arc
+    if(next === 'SHRINK'){
+      this.arcSize = this.arcSizeTarget;
+    }
+    // new decoy
+    if(next === 'DECOY'){
+      this.decoyArcStart = (this.arcStart + 90 + Math.random()*80) % 360;
+    }
+
+    // scanline on DECOY
+    if(next === 'DECOY' && Math.random() < 0.5){
+      const sl = document.getElementById('scanline');
+      sl.classList.remove('scanning');
+      void sl.offsetWidth;
+      sl.classList.add('scanning');
+    }
+
+    // burst shockwave
+    if(next === 'BURST') this.spawnShockwave();
+  }
+
+  stateColorForState(state, alpha){
+    const colors = {
+      NORMAL:  `rgba(0,229,255,${alpha})`,
+      REVERSE: `rgba(255,0,100,${alpha})`,
+      BURST:   `rgba(255,165,0,${alpha})`,
+      SHRINK:  `rgba(160,60,255,${alpha})`,
+      DECOY:   `rgba(80,200,255,${alpha})`,
+    };
+    return colors[state] || `rgba(0,229,255,${alpha})`;
+  }
+
+  // ─── FEEDBACK ───
+  showFeedback(type){
+    const el = document.getElementById('feedback-text');
+    el.textContent = type === 'PERFECT' ? 'PERFECT!' : 'MISS';
+    el.className = '';
+    void el.offsetWidth;
+    el.className = type === 'PERFECT' ? 'show-perfect' : 'show-miss';
+  }
+
+  shakeScreen(){
+    const gs = document.getElementById('game-screen');
+    gs.classList.remove('screen-shake');
+    void gs.offsetWidth;
+    gs.classList.add('screen-shake');
+    setTimeout(()=>gs.classList.remove('screen-shake'), 300);
+  }
+
+  showAwakened(){
+    const el = document.getElementById('awakened-banner');
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+
+  showLevelUp(){
+    const el = document.getElementById('level-up-popup');
+    el.textContent = `LEVEL UP! → ${playerData.level}`;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+
+  updateHUD(){
+    document.getElementById('hud-score').textContent = this.score;
+    document.getElementById('hud-streak').textContent = this.streak;
+  }
+
+  // ─── PARTICLES ───
+  spawnPerfectParticles(){
+    const cx = this.canvas.getBoundingClientRect().left + this.cx;
+    const cy_abs = this.canvas.getBoundingClientRect().top + this.cy;
+    for(let i=0; i<14; i++){
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 60 + Math.random() * 80;
+      this.particles.push({
+        x: cx, y: cy_abs,
+        vx: Math.cos(angle)*speed,
+        vy: Math.sin(angle)*speed - 40,
+        color: i%3===0 ? '#00ff88' : '#00e5ff',
+        size: 3 + Math.random()*3,
+        life: 0.6 + Math.random()*0.3,
+        maxLife: 0.9,
+      });
+    }
+  }
+
+  spawnAmbientParticle(){
+    const cx = this.canvas.getBoundingClientRect().left + this.cx;
+    const cy_abs = this.canvas.getBoundingClientRect().top + this.cy;
+    const angle = Math.random() * Math.PI * 2;
+    const r = this.R * (0.5 + Math.random()*0.4);
+    this.particles.push({
+      x: cx + Math.cos(angle)*r,
+      y: cy_abs + Math.sin(angle)*r,
+      vx: (Math.random()-0.5)*30,
+      vy: -20 - Math.random()*30,
+      color: '#ffd700',
+      size: 1.5 + Math.random()*2,
+      life: 0.8 + Math.random()*0.4,
+      maxLife: 1.2,
+    });
+  }
+
+  spawnShockwave(){
+    // visual shockwave via canvas flash
+    const ctx = this.ctx;
+    let radius = 0;
+    const maxR = this.R + 40;
+    const draw = ()=>{
+      radius += 8;
+      if(radius > maxR) return;
+      ctx.save();
+      ctx.translate(this.cx, this.cy);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(255,165,0,${0.6*(1-radius/maxR)})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  SHARE
+// ═══════════════════════════════════════════════════
+function shareScore(){
+  const score = document.getElementById('go-score').textContent;
+  const text = `I scored ${score} in Aura Control Game! Can you beat me? 🎯`;
+  if(navigator.share){
+    navigator.share({ title:'Aura Control', text }).catch(()=>{});
+  } else {
+    navigator.clipboard.writeText(text).then(()=>{
+      alert('Score copied to clipboard!');
+    }).catch(()=>{ alert(text); });
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════════════
+function degToRad(d){ return d * Math.PI / 180; }
+function randomBetween(a,b){ return a + Math.random()*(b-a); }
+
+// ═══════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════
+applyAura(playerData.selectedAura);
+refreshHome();
+</script>
+</body>
+</html>
