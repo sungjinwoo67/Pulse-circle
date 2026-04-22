@@ -298,6 +298,7 @@ html, body {
 }
 #feedback-text.show-perfect { color: #00ff88; animation: feedbackPerfect 0.42s forwards; }
 #feedback-text.show-miss { color: #ff3366; animation: feedbackMiss 0.35s forwards; }
+#feedback-text.show-close { color: #ffae00; animation: feedbackClose 0.55s forwards; text-shadow: 0 0 24px #ffae00, 0 0 8px #fff; }
 @keyframes feedbackPerfect {
   0% { opacity: 1; transform: scale(1); }
   35% { opacity: 1; transform: scale(1.18); }
@@ -306,6 +307,79 @@ html, body {
 @keyframes feedbackMiss {
   0% { opacity: 1; transform: scale(1.05); }
   100% { opacity: 0; transform: scale(0.88) translateY(12px); }
+}
+@keyframes feedbackClose {
+  0%   { opacity: 0; transform: scale(0.7); }
+  20%  { opacity: 1; transform: scale(1.25); }
+  60%  { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(0.95) translateY(-14px); }
+}
+
+/* ───────── HUD: BEAT-IT chase ───────── */
+.hud-best-chase {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(255,215,0,0.35);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffd700;
+  text-shadow: 0 0 8px rgba(255,215,0,0.55);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  transition: transform 0.2s, background 0.2s, border-color 0.2s;
+}
+.hud-best-chase .hbc-label { opacity: 0.7; font-size: 0.62rem; }
+.hud-best-chase.beaten {
+  background: rgba(255,215,0,0.18);
+  border-color: #ffd700;
+  color: #fff;
+  text-shadow: 0 0 14px #ffd700;
+  animation: bestChaseBeat 0.6s ease-out;
+}
+@keyframes bestChaseBeat {
+  0%   { transform: translateX(-50%) scale(1); }
+  40%  { transform: translateX(-50%) scale(1.25); }
+  100% { transform: translateX(-50%) scale(1); }
+}
+
+/* ───────── NEW BEST mid-game banner ───────── */
+#new-best-banner {
+  position: fixed;
+  top: 28%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.4);
+  font-size: clamp(1.6rem, 8vw, 3rem);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: #ffd700;
+  text-shadow:
+    0 0 20px #ffd700,
+    0 0 40px #ffae00,
+    0 0 8px #fff;
+  background: linear-gradient(90deg, rgba(255,215,0,0.15), rgba(255,165,0,0.08), rgba(255,215,0,0.15));
+  border: 2px solid #ffd700;
+  border-radius: 14px;
+  padding: 10px 28px;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 200;
+}
+#new-best-banner.show { animation: newBestPop 1.8s forwards; }
+@keyframes newBestPop {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(-6deg); }
+  18%  { opacity: 1; transform: translate(-50%, -50%) scale(1.25) rotate(2deg); }
+  35%  { opacity: 1; transform: translate(-50%, -50%) scale(1.0)  rotate(-1deg); }
+  75%  { opacity: 1; transform: translate(-50%, -50%) scale(1.05) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2)  rotate(0deg); }
 }
 
 /* ─ state tint overlay ─ */

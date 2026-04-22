@@ -380,6 +380,14 @@ class AuraGame {
 
     this._activePointerId = null;
 
+    // Slow-motion on near-miss (visual only — no scoring change)
+    this.slowMoTimer = 0;       // seconds remaining
+    this.slowMoFactor = 1;      // 1 = normal, 0.25 = quarter speed
+
+    // "Beat your best" chase
+    this.startingBest = PD.bestScore;
+    this.newBestFired = false;
+
     this.aura = AURAS_DEF.find(function(a){ return a.id===PD.selectedAura; }) || AURAS_DEF[0];
 
     this.breathT = 0;
@@ -416,10 +424,22 @@ class AuraGame {
     this.running = true;
     this.newArc();
     this.renderLives();
+    this.initBestChase();
     this.updateHUD();
     this.bindInput();
     this.lastTime = null;
     this.raf = requestAnimationFrame(t=>this.loop(t));
+  }
+
+  initBestChase(){
+    const el = document.getElementById('hud-best-chase');
+    if(this.startingBest > 0){
+      document.getElementById('hud-best-chase-value').textContent = this.startingBest.toLocaleString();
+      el.style.display = 'flex';
+      el.classList.remove('beaten');
+    } else {
+      el.style.display = 'none';
+    }
   }
 
   destroy(){
@@ -430,6 +450,8 @@ class AuraGame {
     this._tint.style.opacity = '0';
     this._burstOvl.classList.remove('active');
     document.getElementById('game-screen').classList.remove('awakened-mode');
+    const bc = document.getElementById('hud-best-chase');
+    if(bc) bc.style.display = 'none';
   }
 
   bindInput(){
@@ -503,8 +525,15 @@ class AuraGame {
     const s = norm360(this.arcStart);
     const e = norm360(s + this.arcSize);
     const hit = s <= e ? (a>=s && a<=e) : (a>=s || a<=e);
-    if(hit) this.onPerfect();
-    else    this.onMiss();
+    if(hit){
+      this.onPerfect();
+    } else {
+      // Distance to nearest arc edge (in degrees, 0–180)
+      const dStart = Math.min(Math.abs(a-s), 360-Math.abs(a-s));
+      const dEnd   = Math.min(Math.abs(a-e), 360-Math.abs(a-e));
+      const dist   = Math.min(dStart, dEnd);
+      this.onMiss(dist);
+    }
   }
 
   onPerfect(){
@@ -539,6 +568,12 @@ class AuraGame {
     }
     if(missionCompleted) this.showMissionComplete();
 
+    // NEW BEST mid-game trigger (fires once when score crosses prior best)
+    if(!this.newBestFired && this.startingBest > 0 && this.score > this.startingBest){
+      this.newBestFired = true;
+      this.showNewBest();
+    }
+
     this.updateHUD();
     this.showFeedback('PERFECT');
     this.spawnPerfectParticles();
@@ -551,15 +586,27 @@ class AuraGame {
     }
   }
 
-  onMiss(){
+  onMiss(dist){
     this.missed++;
     this.streak = 0;
     this.awakeMode = false;
     document.getElementById('game-screen').classList.remove('awakened-mode');
 
+    // Close-miss = within 15° of the arc edge → cinematic feedback
+    const isClose = typeof dist === 'number' && dist <= 15;
+
     this.updateHUD();
     this.renderLives();
-    this.showFeedback('MISS');
+
+    if(isClose){
+      this.showFeedback('CLOSE', dist);
+      // Slow-mo 0.2–0.3s scaled by how close it was (closer = longer)
+      const t = 1 - (dist / 15);                   // 0..1
+      this.slowMoTimer  = 0.2 + t * 0.1;           // 0.2–0.3 seconds
+      this.slowMoFactor = 0.25;                    // quarter speed
+    } else {
+      this.showFeedback('MISS');
+    }
     this.shakeScreen();
     this.newArc();
 
@@ -603,7 +650,17 @@ class AuraGame {
   }
 
   update(dt){
-    const dtS = dt/1000;
+    let dtS = dt/1000;
+
+    // Apply slow-mo (visual time scale) — does NOT affect lives or scoring
+    if(this.slowMoTimer > 0){
+      this.slowMoTimer -= dtS;
+      dtS *= this.slowMoFactor;
+      if(this.slowMoTimer <= 0){
+        this.slowMoTimer = 0;
+        this.slowMoFactor = 1;
+      }
+    }
 
     this.stateTimer += dt;
     if(this.stateTimer >= this.stateInterval){
@@ -880,12 +937,21 @@ class AuraGame {
     sl.classList.add('scanning');
   }
 
-  showFeedback(type){
+  showFeedback(type, dist){
     const el = document.getElementById('feedback-text');
-    el.textContent = type === 'PERFECT' ? 'PERFECT!' : 'MISS';
+    if(type === 'PERFECT'){
+      el.textContent = 'PERFECT!';
+    } else if(type === 'CLOSE'){
+      const deg = Math.max(1, Math.round(dist));
+      el.textContent = 'SO CLOSE  +' + deg + '°';
+    } else {
+      el.textContent = 'MISS';
+    }
     el.className = '';
     void el.offsetWidth;
-    el.className = type === 'PERFECT' ? 'show-perfect' : 'show-miss';
+    el.className = type === 'PERFECT' ? 'show-perfect'
+                 : type === 'CLOSE'   ? 'show-close'
+                 :                       'show-miss';
   }
 
   shakeScreen(){
@@ -921,6 +987,22 @@ class AuraGame {
     document.getElementById('hud-score').textContent  = this.score.toLocaleString();
     document.getElementById('hud-streak').textContent = this.streak;
     this._multLabel.textContent = this.awakeMode ? '×2 AWAKENED' : (this.streak>=3 ? '×'+(1+Math.floor(this.streak/3)*0.5)+' MULTI' : '');
+
+    // Best-score chase: light up the pill when current score passes prior best
+    if(this.startingBest > 0){
+      const bc = document.getElementById('hud-best-chase');
+      if(this.score > this.startingBest){
+        if(!bc.classList.contains('beaten')){
+          bc.classList.add('beaten');
+          document.getElementById('hud-best-chase-value').textContent = 'BEATEN!';
+        }
+      }
+    }
+  }
+
+  showNewBest(){
+    const el = document.getElementById('new-best-banner');
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
 
   renderLives(){
