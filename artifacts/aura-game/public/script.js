@@ -376,6 +376,9 @@ class AuraGame {
 
     this.particles  = [];
     this.partTimer  = 0;
+    this.shockwaves = [];
+
+    this._activePointerId = null;
 
     this.aura = AURAS_DEF.find(function(a){ return a.id===PD.selectedAura; }) || AURAS_DEF[0];
 
@@ -430,18 +433,45 @@ class AuraGame {
   }
 
   bindInput(){
-    this._dn = e => { e.preventDefault(); this.onDown(); };
-    this._up = e => { e.preventDefault(); this.onUp(); };
-    this.canvas.addEventListener('mousedown',  this._dn);
-    this.canvas.addEventListener('touchstart', this._dn, {passive:false});
-    document.addEventListener('mouseup',  this._up);
-    document.addEventListener('touchend', this._up, {passive:false});
+    // Pointer events unify mouse + touch + pen.
+    // Multi-touch is locked out by tracking the first active pointer id.
+    this._pDown = e => {
+      if(this._activePointerId !== null) return;        // ignore extra fingers
+      this._activePointerId = e.pointerId;
+      e.preventDefault();
+      this.onDown();
+    };
+    this._pUp = e => {
+      if(e.pointerId !== this._activePointerId) return; // ignore extra fingers
+      this._activePointerId = null;
+      e.preventDefault();
+      this.onUp();
+    };
+    this._pCancel = e => {
+      if(e.pointerId !== this._activePointerId) return;
+      this._activePointerId = null;
+      this.onUp();
+    };
+
+    // Block pinch-zoom, double-tap zoom, and right-click menu.
+    this._block = e => e.preventDefault();
+
+    // Bind to window so the entire screen acts as the input surface
+    // (works whether the player taps the canvas or any HUD margin).
+    window.addEventListener('pointerdown',   this._pDown,   {passive:false});
+    window.addEventListener('pointerup',     this._pUp,     {passive:false});
+    window.addEventListener('pointercancel', this._pCancel, {passive:false});
+    window.addEventListener('gesturestart',  this._block,   {passive:false});
+    window.addEventListener('contextmenu',   this._block);
   }
   unbindInput(){
-    this.canvas.removeEventListener('mousedown',  this._dn);
-    this.canvas.removeEventListener('touchstart', this._dn);
-    document.removeEventListener('mouseup',  this._up);
-    document.removeEventListener('touchend', this._up);
+    if(!this._pDown) return;
+    window.removeEventListener('pointerdown',   this._pDown);
+    window.removeEventListener('pointerup',     this._pUp);
+    window.removeEventListener('pointercancel', this._pCancel);
+    window.removeEventListener('gesturestart',  this._block);
+    window.removeEventListener('contextmenu',   this._block);
+    this._activePointerId = null;
   }
 
   onDown(){
@@ -630,6 +660,11 @@ class AuraGame {
       p.vy += 50*dtS;
       return p.life > 0;
     });
+
+    this.shockwaves = this.shockwaves.filter(function(sw){
+      sw.radius += 540 * dtS;
+      return sw.radius <= sw.maxR;
+    });
   }
 
   draw(){
@@ -691,6 +726,14 @@ class AuraGame {
     ctx.shadowBlur = 8;
     ctx.fill();
     ctx.shadowBlur = 0;
+
+    this.shockwaves.forEach(function(sw){
+      ctx.beginPath();
+      ctx.arc(0,0, sw.radius, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(255,165,0,'+(0.65*(1-sw.radius/sw.maxR))+')';
+      ctx.lineWidth   = 3;
+      ctx.stroke();
+    });
 
     ctx.restore();
 
@@ -916,23 +959,9 @@ class AuraGame {
   }
 
   spawnShockwave(){
-    const ctx = this.ctx;
-    let radius = 0;
-    const maxR = this.R + 50;
-    const step = () => {
-      radius += 9;
-      if(radius > maxR) return;
-      ctx.save();
-      ctx.translate(this.cx, this.cy);
-      ctx.beginPath();
-      ctx.arc(0,0, radius, 0, Math.PI*2);
-      ctx.strokeStyle = 'rgba(255,165,0,'+(0.65*(1-radius/maxR))+')';
-      ctx.lineWidth   = 3;
-      ctx.stroke();
-      ctx.restore();
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    // Push a shockwave object; it's advanced + drawn inside the main loop
+    // so we never start a competing requestAnimationFrame.
+    this.shockwaves.push({ radius: 0, maxR: this.R + 50 });
   }
 }
 
