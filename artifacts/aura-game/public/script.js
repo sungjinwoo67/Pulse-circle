@@ -363,7 +363,7 @@ class AuraGame {
 
     this.currentState  = 'NORMAL';
     this.stateTimer    = 0;
-    this.stateInterval = rb(8000,15000);
+    this.stateInterval = 12000; // overwritten on first switch using level-aware range
     this.burstClock    = 0;
     this.lastTime      = null;
 
@@ -508,8 +508,35 @@ class AuraGame {
   }
 
   get lvl(){ return PD.level; }
-  get baseSpeed(){ return Math.min(90 + (this.lvl-1)*10, 300); }
-  get arcBase(){ return Math.max(60 - (this.lvl-1)*3, 20); }
+
+  // Smooth, monotonic difficulty curve — no tier-cliffs.
+  // Speed: lv1≈80, lv5≈112, lv12≈168, lv20≈232, capped 280.
+  get baseSpeed(){ return Math.min(80 + (this.lvl-1)*8, 280); }
+  // Arc:   lv1≈75°, lv5≈67°, lv12≈53°, lv20≈37°, floored 28°.
+  get arcBase(){ return Math.max(75 - (this.lvl-1)*2, 28); }
+
+  // ── State pool gated by level ─────────────────────────────────────
+  //   0– 5  easy        — NORMAL only
+  //   6–12  add REVERSE + SHRINK
+  //  13–20  add BURST
+  //  20+    add rare DECOY
+  // Weights keep NORMAL dominant so progression feels fair.
+  getStatePool(){
+    const lvl = this.lvl;
+    if(lvl <=  5) return [['NORMAL', 1]];
+    if(lvl <= 12) return [['NORMAL', 3], ['REVERSE', 1.5], ['SHRINK', 1.5]];
+    if(lvl <= 20) return [['NORMAL', 3], ['REVERSE', 1.5], ['SHRINK', 1.5], ['BURST', 1.2]];
+    return         [['NORMAL', 3], ['REVERSE', 1.5], ['SHRINK', 1.5], ['BURST', 1.3], ['DECOY', 0.6]];
+  }
+
+  // Lower levels get longer recovery time between switches.
+  getStateIntervalRange(){
+    const lvl = this.lvl;
+    if(lvl <=  5) return [20000, 30000]; // effectively rare (pool is NORMAL-only anyway)
+    if(lvl <= 12) return [12000, 18000];
+    if(lvl <= 20) return [ 9500, 15000];
+    return         [ 8000, 13000];
+  }
 
   newArc(){
     this.arcStart      = Math.random() * 360;
@@ -665,7 +692,8 @@ class AuraGame {
     this.stateTimer += dt;
     if(this.stateTimer >= this.stateInterval){
       this.stateTimer    = 0;
-      this.stateInterval = rb(8000,15000);
+      const range        = this.getStateIntervalRange();
+      this.stateInterval = rb(range[0], range[1]);
       this.switchState();
     }
 
@@ -886,7 +914,19 @@ class AuraGame {
   }
 
   switchState(){
-    const next = STATES.filter(function(s){ return s!==this.currentState; }.bind(this))[Math.floor(Math.random()*4)];
+    // Pick the next state from the level-gated weighted pool.
+    // If the pool only has one state (low levels), nothing to switch to.
+    const pool = this.getStatePool().filter(p => p[0] !== this.currentState);
+    if(pool.length === 0) return;
+
+    let total = 0;
+    for(let i=0; i<pool.length; i++) total += pool[i][1];
+    let r = Math.random() * total;
+    let next = pool[0][0];
+    for(let i=0; i<pool.length; i++){
+      r -= pool[i][1];
+      if(r <= 0){ next = pool[i][0]; break; }
+    }
 
     const flash = document.getElementById('state-flash');
     flash.style.background = stateRgba(next, 1);
