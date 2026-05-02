@@ -27,6 +27,7 @@
     <div class="player-info">
       <div class="rank-badge" id="home-rank">F</div>
       <div class="player-stats">
+        <div class="home-player-name" id="home-player-name">Player</div>
         <div class="player-level" id="home-level">LEVEL 1</div>
         <div class="player-name-row" id="home-xp-label">XP 0 / 25</div>
         <div class="xp-bar-wrap"><div class="xp-bar-fill" id="home-xp-bar" style="width:0%"></div></div>
@@ -153,6 +154,19 @@
 <div id="scanline"></div>
 
 <div id="update-banner" style="display:none" onclick="location.reload()">Update available – tap to refresh</div>
+
+<!-- Name entry modal -->
+<div id="name-modal" style="display:none">
+  <div class="name-modal-box">
+    <div class="name-modal-title">Welcome to<br>Aura Circle</div>
+    <div class="name-modal-sub">Enter your player name</div>
+    <input id="name-input" type="text" maxlength="12" placeholder="Your name"
+           autocomplete="off" spellcheck="false"
+           onkeydown="if(event.key==='Enter')confirmPlayerName()">
+    <button class="btn btn-primary" onclick="confirmPlayerName()">START</button>
+  </div>
+</div>
+
 <script src="/script.js"></script>
 </body>
 </html>

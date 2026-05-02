@@ -88,6 +88,14 @@ body.game-active { overflow: hidden; }
   min-width: 36px; text-align: center;
 }
 .player-stats { flex: 1; }
+.home-player-name {
+  font-size: 0.82rem; font-weight: 800;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+  text-shadow: 0 0 8px var(--glow);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;
+}
 .player-level { font-size: 0.68rem; color: #666; letter-spacing: 0.15em; }
 .player-name-row { font-size: 0.95rem; font-weight: 700; margin: 1px 0; }
 .xp-bar-wrap { height: 5px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; margin-top: 5px; }
@@ -377,6 +385,53 @@ body.game-active { overflow: hidden; }
   z-index: 200;
 }
 #new-best-banner.show { animation: newBestPop 1.8s forwards; }
+
+/* ───────── NAME MODAL ───────── */
+#name-modal {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.88);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 10000;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.name-modal-box {
+  background: #161616;
+  border: 1px solid rgba(0,229,255,0.25);
+  border-radius: 20px;
+  padding: 36px 28px 28px;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  width: min(320px, 88vw);
+  box-shadow: 0 0 40px rgba(0,229,255,0.1);
+}
+.name-modal-title {
+  font-size: 1.3rem; font-weight: 900;
+  color: var(--accent); text-align: center; line-height: 1.3;
+  text-shadow: 0 0 16px var(--glow);
+  letter-spacing: 0.05em;
+}
+.name-modal-sub {
+  font-size: 0.78rem; color: #888; letter-spacing: 0.06em; text-align: center;
+}
+#name-input {
+  width: 100%;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(0,229,255,0.3);
+  border-radius: 10px;
+  color: var(--fg);
+  font-size: 1rem; font-weight: 700;
+  padding: 12px 16px;
+  outline: none;
+  text-align: center;
+  letter-spacing: 0.06em;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+#name-input::placeholder { color: #444; font-weight: 400; }
+#name-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 12px rgba(0,229,255,0.2);
+}
+#name-modal .btn { width: 100%; margin-top: 4px; }
 
 /* ───────── UPDATE BANNER ───────── */
 #update-banner {

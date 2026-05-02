@@ -49,21 +49,24 @@ function load(key, def){ try{ const v=localStorage.getItem(LS_PREFIX+key); retur
 // ═══════════════════════════════════════════════════
 //  PLAYER IDENTITY
 // ═══════════════════════════════════════════════════
-function getPlayerName(){
-  let name = load('playerName', null);
-  if(!name){
-    const adjectives = ['Neon','Solar','Void','Lunar','Prism','Storm','Flux','Apex'];
-    const nouns      = ['Aura','Blade','Nova','Shift','Core','Pulse','Ring','Arc'];
-    const adj = adjectives[Math.floor(Math.random()*adjectives.length)];
-    const noun = nouns[Math.floor(Math.random()*nouns.length)];
-    const num  = Math.floor(Math.random()*9000)+1000;
-    name = adj+noun+'#'+num;
-    save('playerName', name);
-  }
-  return name;
+let PLAYER_NAME = localStorage.getItem('player_name') || '';
+
+function confirmPlayerName(){
+  const input = document.getElementById('name-input');
+  let name = (input ? input.value : '').trim().slice(0, 12);
+  if(!name) name = 'Player';
+  localStorage.setItem('player_name', name);
+  PLAYER_NAME = name;
+  document.getElementById('name-modal').style.display = 'none';
+  refreshHome();
 }
 
-const PLAYER_NAME = getPlayerName();
+(function initNameModal(){
+  if(!PLAYER_NAME){
+    document.getElementById('name-modal').style.display = 'flex';
+    setTimeout(function(){ const i = document.getElementById('name-input'); if(i) i.focus(); }, 50);
+  }
+})();
 
 // ═══════════════════════════════════════════════════
 //  PLAYER DATA
@@ -278,6 +281,7 @@ function refreshHome(){
   const aura = AURAS_DEF.find(function(a){ return a.id===PD.selectedAura; }) || AURAS_DEF[0];
   const rank  = getRank(PD.level);
 
+  document.getElementById('home-player-name').textContent = localStorage.getItem('player_name') || 'Player';
   document.getElementById('home-rank').textContent = rank;
   document.getElementById('home-rank').style.color = aura.color;
   document.getElementById('home-rank').style.textShadow = '0 0 20px '+aura.glow;
@@ -1133,7 +1137,8 @@ class AuraGame {
 // ═══════════════════════════════════════════════════
 function shareScore(){
   const score = document.getElementById('go-score').textContent;
-  const text  = 'I scored '+score+' in Aura Circle! Can you beat me? 🎯';
+  const name  = localStorage.getItem('player_name') || 'Player';
+  const text  = name+' scored '+score+' in Aura Circle! Can you beat me? 🎯';
   if(navigator.share){
     navigator.share({ title:'Aura Circle', text: text, url: location.href }).catch(function(){});
   } else {
