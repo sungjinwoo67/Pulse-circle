@@ -67,21 +67,36 @@ async function upsertBestScore(playerId: string, score: number): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) return;
 
-  const { data: existing } = await sb
+  // limit(1) + order avoids the maybeSingle() crash when duplicate rows exist
+  const { data: rows, error: fetchErr } = await sb
     .from("scores")
     .select("id, score")
     .eq("player_id", playerId)
-    .maybeSingle();
+    .order("score", { ascending: false })
+    .limit(1);
+
+  if (fetchErr) throw fetchErr;
+
+  const existing = rows && rows.length > 0
+    ? (rows[0] as { id: string; score: number })
+    : null;
 
   if (!existing) {
-    await sb.from("scores").insert({ player_id: playerId, score });
-  } else if (score > (existing.score as number)) {
-    await sb
+    // No row for this player — INSERT
+    const { error: insertErr } = await sb
+      .from("scores")
+      .insert({ player_id: playerId, score, updated_at: new Date().toISOString() });
+    if (insertErr) throw insertErr;
+
+  } else if (score > existing.score) {
+    // New score is better — UPDATE
+    const { error: updateErr } = await sb
       .from("scores")
       .update({ score, updated_at: new Date().toISOString() })
       .eq("id", existing.id);
+    if (updateErr) throw updateErr;
   }
-  // existing score >= new score → do nothing
+  // existing score >= new score → DO NOTHING
 }
 
 /**
