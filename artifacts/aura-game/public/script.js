@@ -1,5 +1,18 @@
 'use strict';
 // ═══════════════════════════════════════════════════
+//  VERSION
+// ═══════════════════════════════════════════════════
+const APP_VERSION = '1.1.0';
+(function checkVersion(){
+  const stored = localStorage.getItem('app_version');
+  localStorage.setItem('app_version', APP_VERSION);
+  if(stored && stored !== APP_VERSION){
+    const banner = document.getElementById('update-banner');
+    if(banner) banner.style.display = 'block';
+  }
+})();
+
+// ═══════════════════════════════════════════════════
 //  CONFIG
 // ═══════════════════════════════════════════════════
 const STATES    = ['NORMAL','REVERSE','BURST','SHRINK','DECOY'];

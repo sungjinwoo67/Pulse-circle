@@ -374,6 +374,33 @@ html, body {
   z-index: 200;
 }
 #new-best-banner.show { animation: newBestPop 1.8s forwards; }
+
+/* ───────── UPDATE BANNER ───────── */
+#update-banner {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,229,255,0.12);
+  border: 1px solid rgba(0,229,255,0.5);
+  color: #00e5ff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 10px 22px;
+  border-radius: 999px;
+  cursor: pointer;
+  z-index: 9999;
+  pointer-events: all;
+  white-space: nowrap;
+  text-shadow: 0 0 8px rgba(0,229,255,0.6);
+  box-shadow: 0 0 16px rgba(0,229,255,0.15);
+  animation: updatePulse 2.4s ease-in-out infinite;
+}
+@keyframes updatePulse {
+  0%, 100% { opacity: 0.85; }
+  50%       { opacity: 1; box-shadow: 0 0 24px rgba(0,229,255,0.35); }
+}
 @keyframes newBestPop {
   0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(-6deg); }
   18%  { opacity: 1; transform: translate(-50%, -50%) scale(1.25) rotate(2deg); }
