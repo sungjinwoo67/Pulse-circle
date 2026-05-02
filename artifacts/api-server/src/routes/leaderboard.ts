@@ -131,13 +131,14 @@ router.get("/leaderboard", async (req, res) => {
   if (isSupabaseAvailable()) {
     try {
       const top = await fetchTopScores();
-      return res.json(top); // always return Supabase result (may be empty array)
+      if (top.length > 0) return res.json(top);
+      // Supabase returned empty — fall through to local
     } catch (err) {
       req.log.warn({ err }, "Supabase leaderboard read failed — falling back to local");
     }
   }
 
-  // Only reached if Supabase threw an error
+  // Fallback: local JSON entries (Supabase unavailable, errored, or empty)
   const top = [...localEntries]
     .sort((a, b) => b.score - a.score)
     .slice(0, 10)

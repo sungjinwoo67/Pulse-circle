@@ -163,6 +163,12 @@ function registerPlayer(name){
   .catch(function(){}); // offline — will retry on next score submit
 }
 
+function getLocalLeaderboardFallback(){
+  const scores = load('scores', []);
+  const name   = localStorage.getItem('player_name') || 'Player';
+  return scores.slice(0, 10).map(function(s){ return { name: name, score: s }; });
+}
+
 function fetchGlobalLeaderboard(){
   return fetch(NATIVE_API_BASE + '/api/leaderboard')
     .then(function(r){ return r.ok ? r.json() : []; })
@@ -321,19 +327,38 @@ function refreshHome(){
   const rows = document.getElementById('lb-rows');
   rows.innerHTML = '<div class="lb-empty">Loading global scores...</div>';
   fetchGlobalLeaderboard().then(function(globalLB){
-    if(!globalLB || !globalLB.length){
+    const list   = (globalLB && globalLB.length) ? globalLB : getLocalLeaderboardFallback();
+    const isLocal = !(globalLB && globalLB.length);
+    if(!list.length){
       rows.innerHTML = '<div class="lb-empty">No scores yet — be the first!</div>';
       return;
     }
     const medals = ['gold','silver','bronze'];
-    rows.innerHTML = globalLB.map(function(e, i){
-      const isYou = e.name === PLAYER_NAME;
-      return '<div class="lb-row">'
-        +'<span class="lb-rank '+(medals[i]||'')+'">#'+(i+1)+'</span>'
-        +'<span style="color:'+(isYou?'var(--accent)':'#aaa')+';font-size:0.82rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+(isYou?' ★':'')+'</span>'
-        +'<span class="lb-score">'+Number(e.score).toLocaleString()+'</span>'
-        +'</div>';
-    }).join('');
+    rows.innerHTML = (isLocal ? '<div class="lb-offline-note">Showing local scores</div>' : '')
+      + list.map(function(e, i){
+        const isYou = e.name === PLAYER_NAME;
+        return '<div class="lb-row">'
+          +'<span class="lb-rank '+(medals[i]||'')+'">#'+(i+1)+'</span>'
+          +'<span style="color:'+(isYou?'var(--accent)':'#aaa')+';font-size:0.82rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+(isYou?' ★':'')+'</span>'
+          +'<span class="lb-score">'+Number(e.score).toLocaleString()+'</span>'
+          +'</div>';
+      }).join('');
+  }).catch(function(){
+    const list = getLocalLeaderboardFallback();
+    if(!list.length){
+      rows.innerHTML = '<div class="lb-empty">No scores yet — be the first!</div>';
+      return;
+    }
+    const medals = ['gold','silver','bronze'];
+    rows.innerHTML = '<div class="lb-offline-note">Showing local scores</div>'
+      + list.map(function(e, i){
+        const isYou = e.name === PLAYER_NAME;
+        return '<div class="lb-row">'
+          +'<span class="lb-rank '+(medals[i]||'')+'">#'+(i+1)+'</span>'
+          +'<span style="color:'+(isYou?'var(--accent)':'#aaa')+';font-size:0.82rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+(isYou?' ★':'')+'</span>'
+          +'<span class="lb-score">'+Number(e.score).toLocaleString()+'</span>'
+          +'</div>';
+      }).join('');
   });
 
   dailyMission = generateDailyMission();
