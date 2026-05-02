@@ -12,9 +12,10 @@ create table if not exists public.players (
 );
 
 -- ── 2. scores ────────────────────────────────────────────────────────────────
+-- One row per player. Only the best score is stored.
 create table if not exists public.scores (
     id         uuid        primary key default gen_random_uuid(),
-    player_id  uuid        not null references public.players(id) on delete cascade,
+    player_id  uuid        not null unique references public.players(id) on delete cascade,
     score      integer     not null,
     updated_at timestamptz not null default now()
 );

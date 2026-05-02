@@ -36,24 +36,16 @@ let localEntries: Entry[] = loadEntries();
 
 // ── Name sanitiser ─────────────────────────────────────────────────────────
 function sanitiseName(raw: unknown): string {
-  return String(raw ?? "Player")
-    .trim()
-    .slice(0, 20) || "Player";
+  return String(raw ?? "Player").trim().slice(0, 20) || "Player";
 }
 
 // ── Supabase helpers ───────────────────────────────────────────────────────
 
-/**
- * Upsert player by name and return their UUID.
- * If player_id is supplied and looks like a UUID, trust it and skip the lookup.
- */
 async function upsertPlayer(name: string, existingId?: string): Promise<string | null> {
   const sb = getSupabaseClient();
   if (!sb) return null;
 
-  if (existingId && /^[0-9a-f-]{36}$/i.test(existingId)) {
-    return existingId;
-  }
+  if (existingId && /^[0-9a-f-]{36}$/i.test(existingId)) return existingId;
 
   const { data, error } = await sb
     .from("players")
@@ -65,42 +57,60 @@ async function upsertPlayer(name: string, existingId?: string): Promise<string |
   return data.id as string;
 }
 
-async function insertScore(playerId: string, score: number): Promise<void> {
+/**
+ * Store only the best score per player.
+ * - If no row exists → INSERT
+ * - If new score > existing score → UPDATE
+ * - Otherwise → do nothing
+ */
+async function upsertBestScore(playerId: string, score: number): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) return;
-  await sb.from("scores").insert({ player_id: playerId, score });
+
+  const { data: existing } = await sb
+    .from("scores")
+    .select("id, score")
+    .eq("player_id", playerId)
+    .maybeSingle();
+
+  if (!existing) {
+    await sb.from("scores").insert({ player_id: playerId, score });
+  } else if (score > (existing.score as number)) {
+    await sb
+      .from("scores")
+      .update({ score, updated_at: new Date().toISOString() })
+      .eq("id", existing.id);
+  }
+  // existing score >= new score → do nothing
 }
 
-async function fetchTopScores(limit = 10): Promise<{ name: string; score: number }[]> {
+/**
+ * Fetch top 10 scores from Supabase.
+ * Joins scores → players. One row per player (enforced by UNIQUE player_id).
+ * Ordered by score DESC, limited to 10.
+ */
+async function fetchTopScores(): Promise<{ name: string; score: number }[]> {
   const sb = getSupabaseClient();
   if (!sb) return [];
 
-  // Get scores ordered desc, include player name via FK relation
   const { data, error } = await sb
     .from("scores")
     .select("score, players!inner(name)")
     .order("score", { ascending: false })
-    .limit(limit * 10); // over-fetch to allow deduplication
+    .limit(10);
 
   if (error || !data) return [];
 
-  // Keep only each player's best (first occurrence = highest, since ordered desc)
-  const seen = new Set<string>();
-  const top: { name: string; score: number }[] = [];
-  for (const row of data as { score: number; players: { name: string } }[]) {
-    const name = row.players?.name;
-    if (!name || seen.has(name)) continue;
-    seen.add(name);
-    top.push({ name, score: row.score });
-    if (top.length >= limit) break;
-  }
-  return top;
+  return (data as { score: number; players: { name: string } }[]).map(row => ({
+    name:  row.players.name,
+    score: row.score,
+  }));
 }
 
 // ── Router ─────────────────────────────────────────────────────────────────
 const router: IRouter = Router();
 
-// POST /api/players  — register or look up a player by name, return their UUID
+// POST /api/players — register or look up a player by name, return their UUID
 router.post("/players", async (req, res) => {
   if (!isSupabaseAvailable()) {
     return res.status(503).json({ error: "database unavailable" });
@@ -120,13 +130,14 @@ router.post("/players", async (req, res) => {
 router.get("/leaderboard", async (req, res) => {
   if (isSupabaseAvailable()) {
     try {
-      const top = await fetchTopScores(10);
-      if (top.length > 0) return res.json(top);
+      const top = await fetchTopScores();
+      return res.json(top); // always return Supabase result (may be empty array)
     } catch (err) {
       req.log.warn({ err }, "Supabase leaderboard read failed — falling back to local");
     }
   }
 
+  // Only reached if Supabase threw an error
   const top = [...localEntries]
     .sort((a, b) => b.score - a.score)
     .slice(0, 10)
@@ -152,9 +163,9 @@ router.post("/leaderboard", async (req, res) => {
     try {
       const playerId = await upsertPlayer(name, existingPlayerId ?? undefined);
       if (playerId) {
-        await insertScore(playerId, score);
+        await upsertBestScore(playerId, score);
 
-        const top = await fetchTopScores(100);
+        const top = await fetchTopScores();
         const position = top.findIndex(r => r.name === name) + 1;
 
         return res.json({ position: position > 0 ? position : null, player_id: playerId });
@@ -164,7 +175,7 @@ router.post("/leaderboard", async (req, res) => {
     }
   }
 
-  // ── JSON fallback ──────────────────────────────────────────────────────
+  // ── JSON fallback (only if Supabase unavailable or errored) ────────────
   const entry: Entry = { name, score, ts: Date.now() };
   localEntries.push(entry);
   localEntries.sort((a, b) => b.score - a.score);
