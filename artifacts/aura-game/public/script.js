@@ -110,7 +110,7 @@ function getLeaderboard(){
 }
 
 // ═══════════════════════════════════════════════════
-//  GLOBAL LEADERBOARD
+//  GLOBAL LEADERBOARD  (Supabase via API server)
 // ═══════════════════════════════════════════════════
 // When running as a native Capacitor app, set this to your deployed URL:
 //   e.g. 'https://my-aura-game.replit.app'
@@ -123,19 +123,44 @@ const NATIVE_API_BASE = (function(){
   } catch(_){ return ''; }
 })();
 
+// Cached Supabase player UUID — persisted in localStorage so we never re-create
+// the same player. Only populated after the first successful score submission.
+function getPlayerId(){ return load('playerId', null); }
+function setPlayerId(id){ if(id) save('playerId', id); }
+
 function fetchGlobalLeaderboard(){
   return fetch(NATIVE_API_BASE + '/api/leaderboard')
     .then(function(r){ return r.ok ? r.json() : []; })
     .catch(function(){ return []; });
 }
 
-function submitGlobalScore(score){
+/**
+ * Submit score on game over only.
+ * Sends name, score, level, streak + cached player_id (so the server reuses
+ * the existing player row instead of doing a name lookup every time).
+ * Falls back silently to localStorage-only if offline.
+ */
+function submitGlobalScore(score, level, streak){
   if(score <= 0) return;
+  const body = {
+    name:      PLAYER_NAME,
+    score:     score,
+    level:     level  || 1,
+    streak:    streak || 0,
+    player_id: getPlayerId(),
+  };
   fetch(NATIVE_API_BASE + '/api/leaderboard', {
-    method: 'POST',
+    method:  'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: PLAYER_NAME, score: score }),
-  }).catch(function(){});
+    body:    JSON.stringify(body),
+  })
+  .then(function(r){ return r.ok ? r.json() : null; })
+  .then(function(data){
+    if(data && data.player_id) setPlayerId(data.player_id);
+  })
+  .catch(function(){
+    // Offline — score already saved to localStorage by submitScore(); no action needed.
+  });
 }
 
 // ═══════════════════════════════════════════════════
@@ -652,7 +677,7 @@ class AuraGame {
 
     const isNewBest = this.score > 0 && this.score >= PD.bestScore;
     submitScore(this.score);
-    submitGlobalScore(this.score);
+    submitGlobalScore(this.score, PD.level, this.bestStreak);
 
     document.getElementById('go-score').textContent   = this.score.toLocaleString();
     document.getElementById('go-streak').textContent  = this.bestStreak;
