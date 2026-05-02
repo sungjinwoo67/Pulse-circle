@@ -1,4 +1,6 @@
 'use strict';
+window.addEventListener('error', function(){});
+window.addEventListener('unhandledrejection', function(){});
 // ═══════════════════════════════════════════════════
 //  VERSION
 // ═══════════════════════════════════════════════════
@@ -52,15 +54,17 @@ function load(key, def){ try{ const v=localStorage.getItem(LS_PREFIX+key); retur
 let PLAYER_NAME = localStorage.getItem('player_name') || '';
 
 function confirmPlayerName(){
-  const input = document.getElementById('name-input');
-  let name = (input ? input.value : '').trim().slice(0, 12);
-  if(!name) name = 'Player';
-  localStorage.setItem('player_name', name);
-  PLAYER_NAME = name;
-  const modal = document.getElementById('name-modal');
-  if(modal) modal.style.display = 'none';
-  registerPlayer(name);
-  refreshHome();
+  try {
+    const input = document.getElementById('name-input');
+    let name = (input ? input.value : '').trim().slice(0, 12);
+    if(!name) name = 'Player';
+    localStorage.setItem('player_name', name);
+    PLAYER_NAME = name;
+    const modal = document.getElementById('name-modal');
+    if(modal) modal.style.display = 'none';
+    registerPlayer(name);
+    refreshHome();
+  } catch(_) {}
 }
 
 // ═══════════════════════════════════════════════════
@@ -188,31 +192,39 @@ function missionKey(){
   return 'mission_'+d.getUTCFullYear()+'-'+(d.getUTCMonth()+1)+'-'+d.getUTCDate();
 }
 function generateDailyMission(){
-  const stored = load(missionKey(), null);
-  if(stored) return stored;
-  const pool = [
-    { id:'burst',   title:'Survive a BURST state', metric:'burst',   target:1,  xp:30 },
-    { id:'perfects', title:'Land 10 PERFECT hits', metric:'perfects', target:10, xp:50 },
-    { id:'streak',  title:'Reach a 5-hit streak', metric:'streak',   target:5,  xp:40 },
-    { id:'decoy',   title:'Hit a DECOY once',     metric:'decoy',    target:1,  xp:45 },
-  ];
-  const m = pool[Math.floor(Math.random()*pool.length)];
-  const obj = { ...m, progress:0, done:false };
-  save(missionKey(), obj);
-  return obj;
-}
-function saveMission(){ if(dailyMission) save(missionKey(), dailyMission); }
-function updateMissionProgress(metric, amount){
-  if(!dailyMission || dailyMission.done || dailyMission.metric !== metric) return false;
-  dailyMission.progress += amount;
-  if(dailyMission.progress >= dailyMission.target){
-    dailyMission.progress = dailyMission.target;
-    dailyMission.done = true;
-    saveMission();
-    return true;
+  try {
+    const stored = load(missionKey(), null);
+    if(stored) return stored;
+    const pool = [
+      { id:'burst',   title:'Survive a BURST state', metric:'burst',   target:1,  xp:30 },
+      { id:'perfects', title:'Land 10 PERFECT hits', metric:'perfects', target:10, xp:50 },
+      { id:'streak',  title:'Reach a 5-hit streak', metric:'streak',   target:5,  xp:40 },
+      { id:'decoy',   title:'Hit a DECOY once',     metric:'decoy',    target:1,  xp:45 },
+    ];
+    const m = pool[Math.floor(Math.random()*pool.length)];
+    const obj = { ...m, progress:0, done:false };
+    save(missionKey(), obj);
+    return obj;
+  } catch(_) {
+    return { id:'fallback', title:'Play a round', metric:'fallback', target:1, xp:0, progress:0, done:false };
   }
-  saveMission();
-  return false;
+}
+function saveMission(){ try { if(dailyMission) save(missionKey(), dailyMission); } catch(_) {} }
+function updateMissionProgress(metric, amount){
+  try {
+    if(!dailyMission || dailyMission.done || dailyMission.metric !== metric) return false;
+    dailyMission.progress += amount;
+    if(dailyMission.progress >= dailyMission.target){
+      dailyMission.progress = dailyMission.target;
+      dailyMission.done = true;
+      saveMission();
+      return true;
+    }
+    saveMission();
+    return false;
+  } catch(_) {
+    return false;
+  }
 }
 
 // ═══════════════════════════════════════════════════
@@ -220,12 +232,14 @@ function updateMissionProgress(metric, amount){
 // ═══════════════════════════════════════════════════
 let _prevScreen = 'home-screen';
 function showScreen(id){
-  document.querySelectorAll('.screen').forEach(function(s){
-    s.classList.remove('active');
-  });
-  const el = document.getElementById(id);
-  el.classList.add('active');
-  _prevScreen = id;
+  try {
+    document.querySelectorAll('.screen').forEach(function(s){
+      s.classList.remove('active');
+    });
+    const el = document.getElementById(id);
+    if(el) el.classList.add('active');
+    _prevScreen = id;
+  } catch(_) {}
 }
 
 function goHome(){
@@ -241,10 +255,11 @@ function goHome(){
 //  HOME REFRESH
 // ═══════════════════════════════════════════════════
 function refreshHome(){
-  const lbRows = document.getElementById('lb-rows');
-  if(!lbRows) return;
-  const aura = AURAS_DEF.find(function(a){ return a.id===PD.selectedAura; }) || AURAS_DEF[0];
-  const rank  = getRank(PD.level);
+  try {
+    const lbRows = document.getElementById('lb-rows');
+    if(!lbRows) return;
+    const aura = AURAS_DEF.find(function(a){ return a.id===PD.selectedAura; }) || AURAS_DEF[0];
+    const rank  = getRank(PD.level);
 
   document.getElementById('home-player-name').textContent = localStorage.getItem('player_name') || 'Player';
   document.getElementById('home-rank').textContent = rank;
@@ -304,17 +319,20 @@ function refreshHome(){
       }).join('');
   });
 
-  dailyMission = generateDailyMission();
-  renderMissionCard();
-  renderAuraMenu();
+    dailyMission = generateDailyMission();
+    renderMissionCard();
+    renderAuraMenu();
+  } catch(_) {}
 }
 
 // ═══════════════════════════════════════════════════
 //  AURA MENU
 // ═══════════════════════════════════════════════════
 function renderAuraMenu(){
-  const list = document.getElementById('aura-list');
-  list.innerHTML = AURAS_DEF.map(function(a){
+  try {
+    const list = document.getElementById('aura-list');
+    if(!list) return;
+    list.innerHTML = AURAS_DEF.map(function(a){
     const unlocked = PD.level >= a.req;
     const equipped  = PD.selectedAura === a.id;
     let badge = equipped
@@ -330,16 +348,19 @@ function renderAuraMenu(){
       + '</div>'
       + badge
       + '</div>';
-  }).join('');
+    }).join('');
+  } catch(_) {}
 }
 
 function selectAura(id){
-  const aura = AURAS_DEF.find(function(a){ return a.id===id; });
-  if(!aura || PD.level < aura.req) return;
-  PD.selectedAura = id;
-  savePD();
-  applyAuraCSS(id);
-  refreshHome();
+  try {
+    const aura = AURAS_DEF.find(function(a){ return a.id===id; });
+    if(!aura || PD.level < aura.req) return;
+    PD.selectedAura = id;
+    savePD();
+    applyAuraCSS(id);
+    refreshHome();
+  } catch(_) {}
 }
 
 // ═══════════════════════════════════════════════════
@@ -348,11 +369,13 @@ function selectAura(id){
 let game = null;
 
 function startGame(){
-  document.body.classList.add('game-active');
-  showScreen('game-screen');
-  if(game){ game.destroy(); }
-  game = new AuraGame();
-  game.start();
+  try {
+    document.body.classList.add('game-active');
+    showScreen('game-screen');
+    if(game){ game.destroy(); }
+    game = new AuraGame();
+    game.start();
+  } catch(_) {}
 }
 
 // ═══════════════════════════════════════════════════
@@ -783,6 +806,7 @@ function rb(a,b){ return a+Math.random()*(b-a); }
 
 function initApp(){
   try {
+    document.body.classList.remove('game-active');
     const playBtn = document.querySelector('.btn.btn-primary');
     if(playBtn && !playBtn.dataset.bound){
       playBtn.dataset.bound = '1';
