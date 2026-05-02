@@ -232,6 +232,9 @@ function showScreen(id){
 
 function goHome(){
   document.body.classList.remove('game-active');
+  document.body.style.zoom = '1';
+  document.body.style.transform = 'scale(1)';
+  document.documentElement.style.zoom = '1';
   refreshHome();
   showScreen('home-screen');
 }
@@ -641,6 +644,9 @@ class AuraGame {
     nb.style.display = isNewBest ? 'inline-block' : 'none';
 
     document.body.classList.remove('game-active');
+    document.body.style.zoom = '1';
+    document.body.style.transform = 'scale(1)';
+    document.documentElement.style.zoom = '1';
     showScreen('gameover-screen');
   }
 

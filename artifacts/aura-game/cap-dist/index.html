@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f0f0f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,135 +18,7 @@
 </head>
 <body>
 <div id="app">
-
-  <!-- ══════ HOME ══════ -->
-  <div id="home-screen" class="screen active">
-    <div class="game-title">Aura Control</div>
-    <div class="subtitle">Timing · Mastery · Ascension</div>
-
-    <div class="player-info">
-      <div class="rank-badge" id="home-rank">F</div>
-      <div class="player-stats">
-        <div class="player-level" id="home-level">LEVEL 1</div>
-        <div class="player-name-row" id="home-xp-label">XP 0 / 25</div>
-        <div class="xp-bar-wrap"><div class="xp-bar-fill" id="home-xp-bar" style="width:0%"></div></div>
-      </div>
-      <div class="aura-preview" id="home-aura-preview" onclick="showScreen('aura-screen')">
-        <span id="home-aura-label">DEFAULT</span>
-      </div>
-    </div>
-
-    <div class="best-score-strip">
-      <div>
-        <div class="bs-label">Best Score</div>
-        <div class="bs-value" id="home-best-score">0</div>
-      </div>
-      <div style="text-align:right">
-        <div class="bs-label">Rank</div>
-        <div style="font-size:1.2rem;font-weight:800;color:var(--accent)" id="home-rank-right">F</div>
-      </div>
-    </div>
-
-    <div class="mission-card" id="mission-card">
-      <div class="mission-header">
-        <div class="mission-title">Daily Mission</div>
-        <div class="mission-reward" id="mission-reward-label">+30 XP</div>
-      </div>
-      <div class="mission-desc" id="mission-desc">Loading...</div>
-      <div class="mission-bar-wrap"><div class="mission-bar-fill" id="mission-bar" style="width:0%"></div></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
-        <div class="mission-progress-label" id="mission-progress-label">0 / 0</div>
-        <div class="mission-done" id="mission-done-label" style="display:none">COMPLETED ✓</div>
-      </div>
-    </div>
-
-    <div class="leaderboard-section">
-      <div class="lb-title">Global Top Scores</div>
-      <div id="lb-rows"></div>
-    </div>
-
-    <div class="home-buttons">
-      <button class="btn btn-primary" onclick="startGame()">PLAY</button>
-      <button class="btn btn-secondary" onclick="showScreen('aura-screen')">AURAS</button>
-    </div>
-  </div>
-
-  <!-- ══════ GAME ══════ -->
-  <div id="game-screen" class="screen">
-    <div class="game-hud">
-      <div class="hud-block">
-        <div class="hud-label">Score</div>
-        <div class="hud-value" id="hud-score">0</div>
-        <div class="lives-wrap" id="lives-wrap"></div>
-      </div>
-      <div class="state-indicator" id="state-indicator">NORMAL</div>
-      <div class="hud-block" style="align-items:flex-end">
-        <div class="hud-label">Streak</div>
-        <div class="hud-value hud-streak" id="hud-streak">0</div>
-        <div style="font-size:0.62rem;color:#555;margin-top:2px" id="hud-mult"></div>
-      </div>
-    </div>
-    <div class="arena-wrap">
-      <canvas id="game-canvas"></canvas>
-      <div id="hold-ring"></div>
-      <div id="feedback-text"></div>
-    </div>
-  </div>
-
-  <!-- ══════ GAME OVER ══════ -->
-  <div id="gameover-screen" class="screen">
-    <div class="go-title">GAME OVER</div>
-    <div class="go-score-block">
-      <div class="go-score-label">Final Score</div>
-      <div class="go-score-value" id="go-score">0</div>
-      <div id="go-new-best" class="go-new-best" style="display:none">NEW BEST!</div>
-      <div class="go-best" id="go-best"></div>
-      <div class="go-stats">
-        <div class="go-stat">
-          <div class="go-stat-label">Best Streak</div>
-          <div class="go-stat-value" id="go-streak">0</div>
-        </div>
-        <div class="go-stat">
-          <div class="go-stat-label">Perfects</div>
-          <div class="go-stat-value" id="go-perfects">0</div>
-        </div>
-        <div class="go-stat">
-          <div class="go-stat-label">Level</div>
-          <div class="go-stat-value" id="go-level">1</div>
-        </div>
-      </div>
-      <div class="go-xp" id="go-xp"></div>
-    </div>
-    <div class="go-buttons">
-      <button class="btn btn-primary" onclick="startGame()">PLAY AGAIN</button>
-      <button class="btn btn-share" onclick="shareScore()">CHALLENGE ME</button>
-      <button class="btn btn-secondary" onclick="goHome()">HOME</button>
-    </div>
-  </div>
-
-  <!-- ══════ AURA MENU ══════ -->
-  <div id="aura-screen" class="screen">
-    <div class="aura-title">AURAS</div>
-    <div class="aura-list" id="aura-list"></div>
-    <button class="btn btn-secondary" onclick="goHome()">BACK</button>
-  </div>
-
-</div><!-- /#app -->
-
-<!-- Global overlays -->
-<div id="state-tint"></div>
-<div id="burst-overlay"></div>
-<div id="state-flash"></div>
-<div id="state-name-popup"></div>
-<div id="awakened-banner">🔥 AWAKENED 🔥</div>
-<div id="mission-popup">
-  <div class="mp-title">Mission Complete!</div>
-  <div class="mp-body" id="mp-body"></div>
-  <div class="mp-xp" id="mp-xp"></div>
 </div>
-<div id="level-up-popup"></div>
-<div id="scanline"></div>
-
 <script src="/script.js"></script>
 </body>
 </html>
