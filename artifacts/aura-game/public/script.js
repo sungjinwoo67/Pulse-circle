@@ -57,19 +57,11 @@ function confirmPlayerName(){
   if(!name) name = 'Player';
   localStorage.setItem('player_name', name);
   PLAYER_NAME = name;
-  document.getElementById('name-modal').style.display = 'none';
+  const modal = document.getElementById('name-modal');
+  if(modal) modal.style.display = 'none';
   registerPlayer(name);
   refreshHome();
 }
-
-(function initNameModal(){
-  if(!PLAYER_NAME){
-    document.getElementById('name-modal').style.display = 'flex';
-    setTimeout(function(){ const i = document.getElementById('name-input'); if(i) i.focus(); }, 50);
-  } else {
-    registerPlayer(PLAYER_NAME);
-  }
-})();
 
 // ═══════════════════════════════════════════════════
 //  PLAYER DATA
@@ -133,14 +125,16 @@ function setPlayerId(id){ if(id) save('playerId', id); }
  */
 function registerPlayer(name){
   if(getPlayerId()) return;
-  fetch(NATIVE_API_BASE + '/api/players', {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ name: name }),
-  })
-  .then(function(r){ return r.ok ? r.json() : null; })
-  .then(function(data){ if(data && data.player_id) setPlayerId(data.player_id); })
-  .catch(function(){});
+  try {
+    fetch(NATIVE_API_BASE + '/api/players', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ name: name }),
+    })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(data){ if(data && data.player_id) setPlayerId(data.player_id); })
+    .catch(function(){});
+  } catch(_) {}
 }
 
 function getLocalLeaderboardFallback(){
@@ -150,9 +144,13 @@ function getLocalLeaderboardFallback(){
 }
 
 function fetchGlobalLeaderboard(){
-  return fetch(NATIVE_API_BASE + '/api/leaderboard')
-    .then(function(r){ return r.ok ? r.json() : []; })
-    .catch(function(){ return []; });
+  try {
+    return fetch(NATIVE_API_BASE + '/api/leaderboard')
+      .then(function(r){ return r.ok ? r.json() : []; })
+      .catch(function(){ return []; });
+  } catch(_) {
+    return Promise.resolve([]);
+  }
 }
 
 /**
@@ -167,18 +165,18 @@ function submitGlobalScore(score){
     score:     score,
     player_id: getPlayerId(),
   };
-  fetch(NATIVE_API_BASE + '/api/leaderboard', {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify(body),
-  })
-  .then(function(r){ return r.ok ? r.json() : null; })
-  .then(function(data){
-    if(data && data.player_id) setPlayerId(data.player_id);
-  })
-  .catch(function(){
-    // Offline — score already saved to localStorage by submitScore(); no action needed.
-  });
+  try {
+    fetch(NATIVE_API_BASE + '/api/leaderboard', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(body),
+    })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(data){
+      if(data && data.player_id) setPlayerId(data.player_id);
+    })
+    .catch(function(){});
+  } catch(_) {}
 }
 
 // ═══════════════════════════════════════════════════
@@ -243,6 +241,8 @@ function goHome(){
 //  HOME REFRESH
 // ═══════════════════════════════════════════════════
 function refreshHome(){
+  const lbRows = document.getElementById('lb-rows');
+  if(!lbRows) return;
   const aura = AURAS_DEF.find(function(a){ return a.id===PD.selectedAura; }) || AURAS_DEF[0];
   const rank  = getRank(PD.level);
 
@@ -267,7 +267,7 @@ function refreshHome(){
   document.getElementById('home-rank-right').style.color = aura.color;
 
   // Leaderboard: show loading then fetch global
-  const rows = document.getElementById('lb-rows');
+  const rows = lbRows;
   rows.innerHTML = '<div class="lb-empty">Loading global scores...</div>';
   fetchGlobalLeaderboard().then(function(globalLB){
     const list   = (globalLB && globalLB.length) ? globalLB : getLocalLeaderboardFallback();
@@ -771,6 +771,7 @@ function shareScore(){
 
 function flashShareBtn(msg){
   const btn = document.querySelector('.btn-share');
+  if(!btn) return;
   const orig = btn.textContent;
   btn.textContent = msg;
   setTimeout(function(){ btn.textContent = orig; }, 1800);
@@ -780,12 +781,34 @@ function d2r(d){ return d*Math.PI/180; }
 function norm360(a){ return ((a%360)+360)%360; }
 function rb(a,b){ return a+Math.random()*(b-a); }
 
-applyAuraCSS(PD.selectedAura);
-refreshHome();
+function initApp(){
+  try {
+    const playBtn = document.querySelector('.btn.btn-primary');
+    if(playBtn && !playBtn.dataset.bound){
+      playBtn.dataset.bound = '1';
+      playBtn.addEventListener('click', startGame);
+    }
+    const modal = document.getElementById('name-modal');
+    if(modal && !PLAYER_NAME){
+      modal.style.display = 'flex';
+      setTimeout(function(){ const i = document.getElementById('name-input'); if(i) i.focus(); }, 50);
+    } else if(PLAYER_NAME){
+      registerPlayer(PLAYER_NAME);
+    }
+    applyAuraCSS(PD.selectedAura);
+    refreshHome();
+  } catch(_) {}
+}
+
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', initApp, { once: true });
+} else {
+  initApp();
+}
 
 if('serviceWorker' in navigator){
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('/service-worker.js')
-      .catch(function(err){ console.warn('SW registration failed:', err); });
+      .catch(function(){});
   });
 }
