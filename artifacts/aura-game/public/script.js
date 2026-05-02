@@ -435,19 +435,23 @@ class AuraGame {
   }
 
   start(){
+    if(this.raf) cancelAnimationFrame(this.raf);
+    this.raf = null;
     this.running = true;
     this.newArc();
     this.renderLives();
     this.initBestChase();
     this.updateHUD();
     this.bindInput();
-    this.lastTime = null;
+    this.lastTime = performance.now();
     this.raf = requestAnimationFrame(t => this.loop(t));
   }
 
   destroy(){
     this.running = false;
-    cancelAnimationFrame(this.raf);
+    if(this.raf) cancelAnimationFrame(this.raf);
+    this.raf = null;
+    this.lastTime = null;
     this.unbindInput();
     this.unbindResize();
   }
@@ -642,11 +646,12 @@ class AuraGame {
 
   loop(ts){
     if(!this.running) return;
+    if(this.raf) this.raf = null;
     const dt = this.lastTime !== null ? Math.min(ts - this.lastTime, 50) : 16;
     this.lastTime = ts;
     this.update(dt);
     this.draw();
-    this.raf = requestAnimationFrame(t => this.loop(t));
+    if(this.running) this.raf = requestAnimationFrame(t => this.loop(t));
   }
 
   update(dt){
