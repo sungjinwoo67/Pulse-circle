@@ -100,6 +100,22 @@ async function fetchTopScores(limit = 10): Promise<{ name: string; score: number
 // ── Router ─────────────────────────────────────────────────────────────────
 const router: IRouter = Router();
 
+// POST /api/players  — register or look up a player by name, return their UUID
+router.post("/players", async (req, res) => {
+  if (!isSupabaseAvailable()) {
+    return res.status(503).json({ error: "database unavailable" });
+  }
+  const name = sanitiseName((req.body as { name?: unknown }).name);
+  try {
+    const playerId = await upsertPlayer(name);
+    if (!playerId) return res.status(500).json({ error: "could not create player" });
+    return res.json({ player_id: playerId });
+  } catch (err) {
+    req.log.warn({ err }, "POST /api/players failed");
+    return res.status(500).json({ error: "internal error" });
+  }
+});
+
 // GET /api/leaderboard
 router.get("/leaderboard", async (req, res) => {
   if (isSupabaseAvailable()) {

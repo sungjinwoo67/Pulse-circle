@@ -58,6 +58,7 @@ function confirmPlayerName(){
   localStorage.setItem('player_name', name);
   PLAYER_NAME = name;
   document.getElementById('name-modal').style.display = 'none';
+  registerPlayer(name); // first run — create player row immediately
   refreshHome();
 }
 
@@ -65,6 +66,8 @@ function confirmPlayerName(){
   if(!PLAYER_NAME){
     document.getElementById('name-modal').style.display = 'flex';
     setTimeout(function(){ const i = document.getElementById('name-input'); if(i) i.focus(); }, 50);
+  } else {
+    registerPlayer(PLAYER_NAME); // returning player — ensure ID is cached
   }
 })();
 
@@ -140,9 +143,25 @@ const NATIVE_API_BASE = (function(){
 })();
 
 // Cached Supabase player UUID — persisted in localStorage so we never re-create
-// the same player. Only populated after the first successful score submission.
+// the same player.
 function getPlayerId(){ return load('playerId', null); }
 function setPlayerId(id){ if(id) save('playerId', id); }
+
+/**
+ * Register the player with the backend on first launch (or if ID was lost).
+ * Silently skips if already registered or if backend is unavailable.
+ */
+function registerPlayer(name){
+  if(getPlayerId()) return; // already have an ID — skip
+  fetch(NATIVE_API_BASE + '/api/players', {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify({ name: name }),
+  })
+  .then(function(r){ return r.ok ? r.json() : null; })
+  .then(function(data){ if(data && data.player_id) setPlayerId(data.player_id); })
+  .catch(function(){}); // offline — will retry on next score submit
+}
 
 function fetchGlobalLeaderboard(){
   return fetch(NATIVE_API_BASE + '/api/leaderboard')
@@ -152,17 +171,14 @@ function fetchGlobalLeaderboard(){
 
 /**
  * Submit score on game over only.
- * Sends name, score, level, streak + cached player_id (so the server reuses
- * the existing player row instead of doing a name lookup every time).
+ * Sends name + score + cached player_id (server reuses existing player row).
  * Falls back silently to localStorage-only if offline.
  */
-function submitGlobalScore(score, level, streak){
+function submitGlobalScore(score){
   if(score <= 0) return;
   const body = {
     name:      PLAYER_NAME,
     score:     score,
-    level:     level  || 1,
-    streak:    streak || 0,
     player_id: getPlayerId(),
   };
   fetch(NATIVE_API_BASE + '/api/leaderboard', {
@@ -696,7 +712,7 @@ class AuraGame {
 
     const isNewBest = this.score > 0 && this.score >= PD.bestScore;
     submitScore(this.score);
-    submitGlobalScore(this.score, PD.level, this.bestStreak);
+    submitGlobalScore(this.score);
 
     document.getElementById('go-score').textContent   = this.score.toLocaleString();
     document.getElementById('go-streak').textContent  = this.bestStreak;
