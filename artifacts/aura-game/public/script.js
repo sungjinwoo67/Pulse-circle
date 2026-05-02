@@ -266,6 +266,7 @@ function showScreen(id){
 }
 
 function goHome(){
+  document.body.classList.remove('game-active');
   refreshHome();
   showScreen('home-screen');
 }
@@ -364,6 +365,7 @@ function applyAuraCSS(id){
 let game = null;
 
 function startGame(){
+  document.body.classList.add('game-active');
   showScreen('game-screen');
   if(game){ game.destroy(); }
   game = new AuraGame();
@@ -702,6 +704,7 @@ class AuraGame {
     const nb = document.getElementById('go-new-best');
     nb.style.display = isNewBest ? 'inline-block' : 'none';
 
+    document.body.classList.remove('game-active');
     showScreen('gameover-screen');
   }
 
