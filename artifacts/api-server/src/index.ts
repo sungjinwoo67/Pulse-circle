@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { probeSupabase } from "./lib/supabase";
 
 const rawPort = process.env["PORT"];
 
@@ -22,4 +23,7 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  // Probe Supabase after server is up — detect missing tables and auto-create if possible
+  probeSupabase().catch(() => { /* silent — local fallback handles it */ });
 });
