@@ -1,12 +1,12 @@
 {
-  "name": "Aura Circle",
-  "short_name": "Aura Circle",
+  "name": "Aura Control Game",
+  "short_name": "Aura Control",
   "description": "A circular timing-based skill game with aura unlocks and daily missions.",
   "start_url": "/",
   "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#0f0f0f",
-  "theme_color": "#0f0f0f",
+  "theme_color": "#00e5ff",
   "icons": [
     {
       "src": "/icon-192.svg",

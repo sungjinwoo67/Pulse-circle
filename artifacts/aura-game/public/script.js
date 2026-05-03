@@ -5,7 +5,7 @@ window.addEventListener('unhandledrejection', function(){});
 // ═══════════════════════════════════════════════════
 //  VERSION
 // ═══════════════════════════════════════════════════
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 (function checkVersion(){
   const stored = localStorage.getItem('app_version');
   localStorage.setItem('app_version', APP_VERSION);
@@ -1128,9 +1128,9 @@ function shareScore(){
     const scoreEl = document.getElementById('go-score');
     const score   = scoreEl ? scoreEl.textContent : '0';
     const name    = localStorage.getItem('player_name') || 'Player';
-    const text    = name+' scored '+score+' in Aura Circle! Can you beat me? 🎯';
+    const text    = name+' scored '+score+' in Aura Control! Can you beat me? 🎯';
     if(navigator.share){
-      navigator.share({ title:'Aura Circle', text: text, url: location.href }).catch(function(){});
+      navigator.share({ title:'Aura Control', text: text, url: location.href }).catch(function(){});
     } else {
       navigator.clipboard.writeText(text)
         .then(function(){ flashShareBtn('Copied!'); })
