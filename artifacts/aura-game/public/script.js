@@ -5,7 +5,7 @@ window.addEventListener('unhandledrejection', function(){});
 // ═══════════════════════════════════════════════════
 //  VERSION
 // ═══════════════════════════════════════════════════
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 (function checkVersion(){
   const stored = localStorage.getItem('app_version');
   localStorage.setItem('app_version', APP_VERSION);

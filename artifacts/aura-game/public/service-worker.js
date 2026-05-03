@@ -1,4 +1,4 @@
-const CACHE = 'aura-control-v3';
+const CACHE = 'aura-control-v4';
 const ASSETS = [
   '/',
   '/style.css',
