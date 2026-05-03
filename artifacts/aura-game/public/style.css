@@ -641,7 +641,7 @@ body.game-active { overflow: hidden; }
 .aura-list::-webkit-scrollbar { width: 3px; }
 .aura-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
 
-.aura-card {
+.aura-item {
   display: flex; align-items: center; gap: 12px;
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.08);
@@ -650,11 +650,11 @@ body.game-active { overflow: hidden; }
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s, transform 0.12s;
 }
-.aura-card:hover:not(.locked) { border-color: rgba(255,255,255,0.2); transform: translateX(2px); }
-.aura-card.selected { border-color: var(--accent); background: rgba(0,229,255,0.06); }
-.aura-card.locked { opacity: 0.4; cursor: default; }
+.aura-item:hover:not(.locked) { border-color: rgba(255,255,255,0.2); transform: translateX(2px); }
+.aura-item.equipped { border-color: var(--accent); background: rgba(0,229,255,0.06); }
+.aura-item.locked { opacity: 0.4; cursor: default; }
 
-.aura-dot { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; }
+.aura-swatch { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; border: 2px solid transparent; }
 .aura-info { flex: 1; }
 .aura-name { font-weight: 700; font-size: 0.92rem; }
 .aura-req { font-size: 0.7rem; color: #555; margin-top: 2px; }
@@ -663,8 +663,8 @@ body.game-active { overflow: hidden; }
   padding: 3px 10px; border-radius: 20px;
 }
 .aura-badge.equipped { background: rgba(0,229,255,0.15); color: var(--accent); border: 1px solid var(--accent); }
-.aura-badge.locked-badge { background: rgba(255,255,255,0.05); color: #555; border: 1px solid rgba(255,255,255,0.08); }
-.aura-badge.equip { background: rgba(255,255,255,0.07); color: #bbb; border: 1px solid rgba(255,255,255,0.18); }
+.aura-badge.locked { background: rgba(255,255,255,0.05); color: #555; border: 1px solid rgba(255,255,255,0.08); }
+.aura-badge.unlocked { background: rgba(255,255,255,0.07); color: #bbb; border: 1px solid rgba(255,255,255,0.18); }
 
 /* ───────── SCANLINE ───────── */
 #scanline {
