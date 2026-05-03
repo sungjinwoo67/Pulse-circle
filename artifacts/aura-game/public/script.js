@@ -53,18 +53,36 @@ function load(key, def){ try{ const v=localStorage.getItem(LS_PREFIX+key); retur
 //  PLAYER IDENTITY
 // ═══════════════════════════════════════════════════
 let PLAYER_NAME = localStorage.getItem('player_name') || '';
+let PLAYER_NAME_PENDING = false;
 
 function confirmPlayerName(){
   try {
     const input = document.getElementById('name-input');
     let name = (input ? input.value : '').trim().slice(0, 12);
     if(!name) name = 'Player';
-    localStorage.setItem('player_name', name);
-    PLAYER_NAME = name;
-    const modal = document.getElementById('name-modal');
-    if(modal) modal.style.display = 'none';
-    registerPlayer(name);
-    refreshHome();
+    if(PLAYER_NAME_PENDING) return;
+    PLAYER_NAME_PENDING = true;
+    fetchGlobalLeaderboard().then(function(list){
+      const exists = Array.isArray(list) && list.some(function(entry){
+        return String(entry && entry.name || '').trim().toLowerCase() === name.toLowerCase();
+      });
+      const finalName = exists ? (name + '_' + Math.floor(Math.random() * 90 + 10)) : name;
+      localStorage.setItem('player_name', finalName);
+      PLAYER_NAME = finalName;
+      const modal = document.getElementById('name-modal');
+      if(modal) modal.style.display = 'none';
+      registerPlayer(finalName);
+      refreshHome();
+    }).catch(function(){
+      localStorage.setItem('player_name', name);
+      PLAYER_NAME = name;
+      const modal = document.getElementById('name-modal');
+      if(modal) modal.style.display = 'none';
+      registerPlayer(name);
+      refreshHome();
+    }).finally(function(){
+      PLAYER_NAME_PENDING = false;
+    });
   } catch(_) {}
 }
 
