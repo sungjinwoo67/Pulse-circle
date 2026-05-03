@@ -243,12 +243,14 @@ function showScreen(id){
 }
 
 function goHome(){
-  document.body.classList.remove('game-active');
-  document.body.style.zoom = '1';
-  document.body.style.transform = 'scale(1)';
-  document.documentElement.style.zoom = '1';
-  refreshHome();
-  showScreen('home-screen');
+  try {
+    document.body.classList.remove('game-active');
+    document.body.style.zoom = '1';
+    document.body.style.transform = 'scale(1)';
+    document.documentElement.style.zoom = '1';
+    refreshHome();
+    showScreen('home-screen');
+  } catch(_) {}
 }
 
 // ═══════════════════════════════════════════════════
@@ -780,16 +782,19 @@ class AuraGame {
 }
 
 function shareScore(){
-  const score = document.getElementById('go-score').textContent;
-  const name  = localStorage.getItem('player_name') || 'Player';
-  const text  = name+' scored '+score+' in Aura Circle! Can you beat me? 🎯';
-  if(navigator.share){
-    navigator.share({ title:'Aura Circle', text: text, url: location.href }).catch(function(){});
-  } else {
-    navigator.clipboard.writeText(text)
-      .then(function(){ flashShareBtn('Copied!'); })
-      .catch(function(){ alert(text); });
-  }
+  try {
+    const scoreEl = document.getElementById('go-score');
+    const score = scoreEl ? scoreEl.textContent : '0';
+    const name  = localStorage.getItem('player_name') || 'Player';
+    const text  = name+' scored '+score+' in Aura Circle! Can you beat me? 🎯';
+    if(navigator.share){
+      navigator.share({ title:'Aura Circle', text: text, url: location.href }).catch(function(){});
+    } else {
+      navigator.clipboard.writeText(text)
+        .then(function(){ flashShareBtn('Copied!'); })
+        .catch(function(){ alert(text); });
+    }
+  } catch(_) {}
 }
 
 function flashShareBtn(msg){
