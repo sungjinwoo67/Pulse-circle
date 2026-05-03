@@ -168,6 +168,32 @@
   </div>
 </div>
 
+<script>
+// Self-heal: if an old service worker is controlling this page, unregister it and hard-reload
+(function() {
+  if (!('serviceWorker' in navigator)) return;
+  const CURRENT_CACHE = 'aura-control-v5';
+  if (navigator.serviceWorker.controller) {
+    // Ask the active SW what cache name it uses
+    var ch = new MessageChannel();
+    ch.port1.onmessage = function(e) {
+      if (e.data && e.data.cache && e.data.cache !== CURRENT_CACHE) {
+        // Stale SW detected — unregister all and hard reload
+        navigator.serviceWorker.getRegistrations().then(function(regs) {
+          Promise.all(regs.map(function(r){ return r.unregister(); })).then(function() {
+            window.location.reload(true);
+          });
+        });
+      }
+    };
+    navigator.serviceWorker.controller.postMessage({ type: 'PING' }, [ch.port2]);
+  }
+  // Also listen for controller change (new SW took over) → reload for fresh assets
+  navigator.serviceWorker.addEventListener('controllerchange', function() {
+    window.location.reload(true);
+  });
+})();
+</script>
 <script src="/script.js"></script>
 </body>
 </html>

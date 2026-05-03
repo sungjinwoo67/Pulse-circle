@@ -1,4 +1,4 @@
-const CACHE = 'aura-control-v4';
+const CACHE = 'aura-control-v5';
 const ASSETS = [
   '/',
   '/style.css',
@@ -18,8 +18,20 @@ self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
       Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    ).then(() => self.clients.claim()).then(() => {
+      // Force all open pages to reload so they get fresh content
+      return self.clients.matchAll({ type: 'window' }).then(clients => {
+        clients.forEach(client => client.navigate(client.url));
+      });
+    })
   );
+});
+
+// Respond to PING with current cache name so the page can detect stale SWs
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'PING') {
+    e.ports[0].postMessage({ cache: CACHE });
+  }
 });
 
 self.addEventListener('fetch', e => {
