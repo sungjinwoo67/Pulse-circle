@@ -1,4 +1,4 @@
-# Aura Circle — Android Play Store Build Guide
+# Pulse Circle — Android Play Store Build Guide
 
 ## Prerequisites
 
@@ -105,7 +105,7 @@ android/app/build/outputs/bundle/release/app-release.aab
 ## Step 6 — Upload to Play Store
 
 1. Go to https://play.google.com/console
-2. Create a new app → "Aura Circle"
+2. Create a new app → "Pulse Circle"
 3. Go to **Release → Production → Create new release**
 4. Upload `app-release.aab`
 5. Fill in store listing, screenshots, content rating
@@ -133,7 +133,7 @@ pnpm cap:run
 | Field | Value |
 |-------|-------|
 | App ID | `com.auracircle.game` |
-| App Name | Aura Circle |
+| App Name | Pulse Circle |
 | Min Android | 7.0 (API 24) |
 | Target Android | 16 (API 36) |
 | Orientation | Portrait |

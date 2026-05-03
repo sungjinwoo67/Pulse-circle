@@ -1128,9 +1128,9 @@ function shareScore(){
     const scoreEl = document.getElementById('go-score');
     const score   = scoreEl ? scoreEl.textContent : '0';
     const name    = localStorage.getItem('player_name') || 'Player';
-    const text    = name+' scored '+score+' in Aura Control! Can you beat me? 🎯';
+    const text    = name+' scored '+score+' in Pulse Circle. Can you beat me?';
     if(navigator.share){
-      navigator.share({ title:'Aura Control', text: text, url: location.href }).catch(function(){});
+      navigator.share({ title:'Pulse Circle', text: text, url: location.href }).catch(function(){});
     } else {
       navigator.clipboard.writeText(text)
         .then(function(){ flashShareBtn('Copied!'); })

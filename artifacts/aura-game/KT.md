@@ -1,4 +1,4 @@
-# Aura Circle — Knowledge Transfer Document
+# Pulse Circle — Knowledge Transfer Document
 
 **Audience:** New developers joining the project
 **Purpose:** Quickly understand the game's design, systems, and architecture without reading code
@@ -7,7 +7,7 @@
 
 ## 1. Game Concept
 
-Aura Circle is a **circular timing-based reflex game** designed for mobile and PWA play.
+Pulse Circle is a **circular timing-based reflex game** designed for mobile and PWA play.
 
 ### Core Loop
 - A bright **pointer** rotates continuously around a circular ring
@@ -57,7 +57,7 @@ After **5 consecutive perfect hits**, the player enters **Awakened Mode**:
 
 ## 3. Player System
 
-Aura Circle is **anonymous-by-default**. There is no sign-up, no email, no password.
+Pulse Circle is **anonymous-by-default**. There is no sign-up, no email, no password.
 
 ### Player Identity
 - On first visit, a unique handle is generated locally, e.g. `NeonAura#4721` or `VoidPulse#9013`
@@ -167,7 +167,7 @@ If you want to swap the backend for Supabase:
 
 ## 6. Mobile-First Design
 
-Aura Circle is built **mobile-first** and packaged as both a PWA and a native Android app.
+Pulse Circle is built **mobile-first** and packaged as both a PWA and a native Android app.
 
 ### Touch Input
 - Tap-and-hold to charge, release to fire — works identically on touch and mouse

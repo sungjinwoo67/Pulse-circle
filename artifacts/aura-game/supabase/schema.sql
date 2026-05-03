@@ -1,5 +1,5 @@
 -- ============================================================================
--- Aura Circle — Supabase Schema
+-- Pulse Circle — Supabase Schema
 -- Run this in the Supabase SQL Editor (Dashboard → SQL Editor → New query)
 -- ============================================================================
 

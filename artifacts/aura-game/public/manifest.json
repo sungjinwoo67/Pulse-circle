@@ -1,6 +1,6 @@
 {
-  "name": "Aura Control Game",
-  "short_name": "Aura Control",
+  "name": "Pulse Circle",
+  "short_name": "Pulse Circle",
   "description": "A circular timing-based skill game with aura unlocks and daily missions.",
   "start_url": "/",
   "display": "fullscreen",

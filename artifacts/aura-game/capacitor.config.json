@@ -1,6 +1,6 @@
 {
   "appId": "com.auracircle.game",
-  "appName": "Aura Circle",
+  "appName": "Pulse Circle",
   "webDir": "cap-dist",
   "server": {
     "androidScheme": "https",

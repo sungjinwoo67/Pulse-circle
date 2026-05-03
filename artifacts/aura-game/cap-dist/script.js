@@ -941,9 +941,9 @@ class AuraGame {
 // ═══════════════════════════════════════════════════
 function shareScore(){
   const score = document.getElementById('go-score').textContent;
-  const text  = 'I scored '+score+' in Aura Circle! Can you beat me? 🎯';
+  const text  = 'I scored '+score+' in Pulse Circle. Can you beat me?';
   if(navigator.share){
-    navigator.share({ title:'Aura Circle', text: text, url: location.href }).catch(function(){});
+    navigator.share({ title:'Pulse Circle', text: text, url: location.href }).catch(function(){});
   } else {
     navigator.clipboard.writeText(text)
       .then(function(){ flashShareBtn('Copied!'); })
