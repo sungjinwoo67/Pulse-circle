@@ -1,6 +1,7 @@
 'use strict';
 window.addEventListener('error', function(){});
 window.addEventListener('unhandledrejection', function(){});
+
 // ═══════════════════════════════════════════════════
 //  VERSION
 // ═══════════════════════════════════════════════════
@@ -97,16 +98,17 @@ function getRank(level){
 }
 
 function xpForLevel(level){ return 25 + (level-1)*15; }
+
 function addXP(amount){
+  let leveled = false;
   PD.xp += amount;
   while(PD.xp >= xpForLevel(PD.level)){
     PD.xp -= xpForLevel(PD.level);
     PD.level++;
-    savePD();
-    return true;
+    leveled = true;
   }
   savePD();
-  return false;
+  return leveled;
 }
 
 function submitScore(score){
@@ -118,15 +120,18 @@ function submitScore(score){
 }
 function getScores(){ return PD.scores.slice(); }
 
-// Cached Supabase player UUID — persisted in localStorage so we never re-create
-// the same player.
+// ═══════════════════════════════════════════════════
+//  SUPABASE / BACKEND HELPERS
+// ═══════════════════════════════════════════════════
+const NATIVE_API_BASE = (function(){
+  try {
+    return (window.Capacitor && window.Capacitor.isNativePlatform()) ? '' : '';
+  } catch(_){ return ''; }
+})();
+
 function getPlayerId(){ return load('playerId', null); }
 function setPlayerId(id){ if(id) save('playerId', id); }
 
-/**
- * Register the player with the backend on first launch (or if ID was lost).
- * Silently skips if already registered or if backend is unavailable.
- */
 function registerPlayer(name){
   if(getPlayerId()) return;
   try {
@@ -157,28 +162,16 @@ function fetchGlobalLeaderboard(){
   }
 }
 
-/**
- * Submit score on game over only.
- * Sends name + score + cached player_id (server reuses existing player row).
- * Falls back silently to localStorage-only if offline.
- */
 function submitGlobalScore(score){
   if(score <= 0) return;
-  const body = {
-    name:      PLAYER_NAME,
-    score:     score,
-    player_id: getPlayerId(),
-  };
   try {
     fetch(NATIVE_API_BASE + '/api/leaderboard', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify(body),
+      body:    JSON.stringify({ name: PLAYER_NAME, score: score, player_id: getPlayerId() }),
     })
     .then(function(r){ return r.ok ? r.json() : null; })
-    .then(function(data){
-      if(data && data.player_id) setPlayerId(data.player_id);
-    })
+    .then(function(data){ if(data && data.player_id) setPlayerId(data.player_id); })
     .catch(function(){});
   } catch(_) {}
 }
@@ -187,19 +180,21 @@ function submitGlobalScore(score){
 //  DAILY MISSION SYSTEM
 // ═══════════════════════════════════════════════════
 let dailyMission = null;
+
 function missionKey(){
   const d = new Date();
   return 'mission_'+d.getUTCFullYear()+'-'+(d.getUTCMonth()+1)+'-'+d.getUTCDate();
 }
+
 function generateDailyMission(){
   try {
     const stored = load(missionKey(), null);
     if(stored) return stored;
     const pool = [
-      { id:'burst',   title:'Survive a BURST state', metric:'burst',   target:1,  xp:30 },
-      { id:'perfects', title:'Land 10 PERFECT hits', metric:'perfects', target:10, xp:50 },
-      { id:'streak',  title:'Reach a 5-hit streak', metric:'streak',   target:5,  xp:40 },
-      { id:'decoy',   title:'Hit a DECOY once',     metric:'decoy',    target:1,  xp:45 },
+      { id:'burst',    title:'Survive a BURST state', metric:'burst',    target:1,  xp:30 },
+      { id:'perfects', title:'Land 10 PERFECT hits',  metric:'perfects', target:10, xp:50 },
+      { id:'streak',   title:'Reach a 5-hit streak',  metric:'streak',   target:5,  xp:40 },
+      { id:'decoy',    title:'Hit a DECOY once',       metric:'decoy',    target:1,  xp:45 },
     ];
     const m = pool[Math.floor(Math.random()*pool.length)];
     const obj = { ...m, progress:0, done:false };
@@ -209,11 +204,13 @@ function generateDailyMission(){
     return { id:'fallback', title:'Play a round', metric:'fallback', target:1, xp:0, progress:0, done:false };
   }
 }
+
 function saveMission(){ try { if(dailyMission) save(missionKey(), dailyMission); } catch(_) {} }
+
 function updateMissionProgress(metric, amount){
   try {
     if(!dailyMission || dailyMission.done || dailyMission.metric !== metric) return false;
-    dailyMission.progress += amount;
+    dailyMission.progress += (amount === undefined ? 1 : amount);
     if(dailyMission.progress >= dailyMission.target){
       dailyMission.progress = dailyMission.target;
       dailyMission.done = true;
@@ -222,20 +219,47 @@ function updateMissionProgress(metric, amount){
     }
     saveMission();
     return false;
-  } catch(_) {
-    return false;
-  }
+  } catch(_) { return false; }
+}
+
+function renderMissionCard(){
+  try {
+    const m = dailyMission;
+    if(!m) return;
+    const pct = Math.min(100, (m.progress / m.target) * 100);
+    const descEl = document.getElementById('mission-desc');
+    const rewardEl = document.getElementById('mission-reward-label');
+    const barEl = document.getElementById('mission-bar');
+    const progEl = document.getElementById('mission-progress-label');
+    const doneEl = document.getElementById('mission-done-label');
+    if(descEl) descEl.textContent = m.title || m.desc || '';
+    if(rewardEl) rewardEl.textContent = '+'+(m.xp || m.xpReward || 0)+' XP';
+    if(barEl) { barEl.style.width = pct+'%'; barEl.style.background = m.done ? '#00ff88' : ''; }
+    if(progEl) progEl.style.display = m.done ? 'none' : 'block';
+    if(progEl) progEl.textContent = m.progress+' / '+m.target;
+    if(doneEl) doneEl.style.display = m.done ? 'block' : 'none';
+  } catch(_) {}
+}
+
+// ═══════════════════════════════════════════════════
+//  CSS / AURA
+// ═══════════════════════════════════════════════════
+function applyAuraCSS(id){
+  try {
+    const aura = AURAS_DEF.find(function(a){ return a.id===id; }) || AURAS_DEF[0];
+    document.documentElement.style.setProperty('--accent', aura.color);
+    document.documentElement.style.setProperty('--glow', aura.glow);
+  } catch(_) {}
 }
 
 // ═══════════════════════════════════════════════════
 //  SCREEN / NAV
 // ═══════════════════════════════════════════════════
 let _prevScreen = 'home-screen';
+
 function showScreen(id){
   try {
-    document.querySelectorAll('.screen').forEach(function(s){
-      s.classList.remove('active');
-    });
+    document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
     const el = document.getElementById(id);
     if(el) el.classList.add('active');
     _prevScreen = id;
@@ -263,63 +287,52 @@ function refreshHome(){
     const aura = AURAS_DEF.find(function(a){ return a.id===PD.selectedAura; }) || AURAS_DEF[0];
     const rank  = getRank(PD.level);
 
-  document.getElementById('home-player-name').textContent = localStorage.getItem('player_name') || 'Player';
-  document.getElementById('home-rank').textContent = rank;
-  document.getElementById('home-rank').style.color = aura.color;
-  document.getElementById('home-rank').style.textShadow = '0 0 20px '+aura.glow;
-  document.getElementById('home-level').textContent = 'LEVEL '+PD.level;
-  const needed = xpForLevel(PD.level);
-  document.getElementById('home-xp-label').textContent = 'XP '+PD.xp+' / '+needed;
-  document.getElementById('home-xp-bar').style.width = (PD.xp/needed*100)+'%';
-  document.getElementById('home-xp-bar').style.background = 'linear-gradient(90deg,'+aura.color+',#7c3aed)';
+    const setEl = function(id, val){ const el = document.getElementById(id); if(el) el.textContent = val; };
+    setEl('home-player-name', localStorage.getItem('player_name') || 'Player');
+    const rankEl = document.getElementById('home-rank');
+    if(rankEl){ rankEl.textContent = rank; rankEl.style.color = aura.color; rankEl.style.textShadow = '0 0 20px '+aura.glow; }
+    setEl('home-level', 'LEVEL '+PD.level);
+    const needed = xpForLevel(PD.level);
+    setEl('home-xp-label', 'XP '+PD.xp+' / '+needed);
+    const xpBar = document.getElementById('home-xp-bar');
+    if(xpBar){ xpBar.style.width = (PD.xp/needed*100)+'%'; xpBar.style.background = 'linear-gradient(90deg,'+aura.color+',#7c3aed)'; }
+    setEl('home-aura-label', aura.name.toUpperCase());
+    const orb = document.getElementById('home-aura-preview');
+    if(orb){ orb.style.borderColor = aura.color; orb.style.color = aura.color; orb.style.boxShadow = '0 0 18px '+aura.glow; }
+    setEl('home-best-score', PD.bestScore);
+    const rrEl = document.getElementById('home-rank-right');
+    if(rrEl){ rrEl.textContent = rank; rrEl.style.color = aura.color; }
 
-  document.getElementById('home-aura-label').textContent = aura.name.toUpperCase();
-  const orb = document.getElementById('home-aura-preview');
-  orb.style.borderColor = aura.color;
-  orb.style.color = aura.color;
-  orb.style.boxShadow = '0 0 18px '+aura.glow;
-
-  document.getElementById('home-best-score').textContent = PD.bestScore;
-  document.getElementById('home-rank-right').textContent = rank;
-  document.getElementById('home-rank-right').style.color = aura.color;
-
-  // Leaderboard: show loading then fetch global
-  const rows = lbRows;
-  rows.innerHTML = '<div class="lb-empty">Loading global scores...</div>';
-  fetchGlobalLeaderboard().then(function(globalLB){
-    const list   = (globalLB && globalLB.length) ? globalLB : getLocalLeaderboardFallback();
-    const isLocal = !(globalLB && globalLB.length);
-    if(!list.length){
-      rows.innerHTML = '<div class="lb-empty">No scores yet — be the first!</div>';
-      return;
-    }
-    const medals = ['gold','silver','bronze'];
-    rows.innerHTML = (isLocal ? '<div class="lb-offline-note">Showing local scores</div>' : '')
-      + list.map(function(e, i){
-        const isYou = e.name === PLAYER_NAME;
-        return '<div class="lb-row">'
-          +'<span class="lb-rank '+(medals[i]||'')+'">#'+(i+1)+'</span>'
-          +'<span style="color:'+(isYou?'var(--accent)':'#aaa')+';font-size:0.82rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+(isYou?' ★':'')+'</span>'
-          +'<span class="lb-score">'+Number(e.score).toLocaleString()+'</span>'
-          +'</div>';
-      }).join('');
-  }).catch(function(){
-    const list = getLocalLeaderboardFallback();
-    if(!list.length){
-      rows.innerHTML = '<div class="lb-empty">No scores yet — be the first!</div>';
-      return;
-    }
-    const medals = ['gold','silver','bronze'];
-    rows.innerHTML = '<div class="lb-offline-note">Showing local scores</div>'
-      + list.map(function(e, i){
-        const isYou = e.name === PLAYER_NAME;
-        return '<div class="lb-row">'
-          +'<span class="lb-rank '+(medals[i]||'')+'">#'+(i+1)+'</span>'
-          +'<span style="color:'+(isYou?'var(--accent)':'#aaa')+';font-size:0.82rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+(isYou?' ★':'')+'</span>'
-          +'<span class="lb-score">'+Number(e.score).toLocaleString()+'</span>'
-          +'</div>';
-      }).join('');
-  });
+    // Leaderboard — non-blocking
+    lbRows.innerHTML = '<div class="lb-empty">Loading global scores...</div>';
+    fetchGlobalLeaderboard().then(function(globalLB){
+      const list    = (globalLB && globalLB.length) ? globalLB : getLocalLeaderboardFallback();
+      const isLocal = !(globalLB && globalLB.length);
+      if(!list.length){ lbRows.innerHTML = '<div class="lb-empty">No scores yet — be the first!</div>'; return; }
+      const medals = ['gold','silver','bronze'];
+      lbRows.innerHTML = (isLocal ? '<div class="lb-offline-note">Showing local scores</div>' : '')
+        + list.map(function(e, i){
+          const isYou = e.name === PLAYER_NAME;
+          return '<div class="lb-row">'
+            +'<span class="lb-rank '+(medals[i]||'')+'">#'+(i+1)+'</span>'
+            +'<span style="color:'+(isYou?'var(--accent)':'#aaa')+';font-size:0.82rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+(isYou?' ★':'')+'</span>'
+            +'<span class="lb-score">'+Number(e.score).toLocaleString()+'</span>'
+            +'</div>';
+        }).join('');
+    }).catch(function(){
+      const list = getLocalLeaderboardFallback();
+      if(!list.length){ lbRows.innerHTML = '<div class="lb-empty">No scores yet — be the first!</div>'; return; }
+      const medals = ['gold','silver','bronze'];
+      lbRows.innerHTML = '<div class="lb-offline-note">Showing local scores</div>'
+        + list.map(function(e, i){
+          const isYou = e.name === PLAYER_NAME;
+          return '<div class="lb-row">'
+            +'<span class="lb-rank '+(medals[i]||'')+'">#'+(i+1)+'</span>'
+            +'<span style="color:'+(isYou?'var(--accent)':'#aaa')+';font-size:0.82rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e.name+(isYou?' ★':'')+'</span>'
+            +'<span class="lb-score">'+Number(e.score).toLocaleString()+'</span>'
+            +'</div>';
+        }).join('');
+    });
 
     dailyMission = generateDailyMission();
     renderMissionCard();
@@ -335,21 +348,18 @@ function renderAuraMenu(){
     const list = document.getElementById('aura-list');
     if(!list) return;
     list.innerHTML = AURAS_DEF.map(function(a){
-    const unlocked = PD.level >= a.req;
-    const equipped  = PD.selectedAura === a.id;
-    let badge = equipped
-      ? '<span class="aura-badge equipped">EQUIPPED</span>'
-      : (!unlocked
-          ? '<span class="aura-badge locked">LOCKED · LV '+a.req+'</span>'
-          : '<span class="aura-badge unlocked">UNLOCK</span>');
-    return '<div class="aura-item '+(equipped?'equipped':'')+' '+(!unlocked?'locked':'')+'" onclick="selectAura(\''+a.id+'\')">'
-      + '<div class="aura-swatch" style="border-color:'+a.color+'; box-shadow:0 0 18px '+a.glow+'; background: radial-gradient(circle at 30% 30%, '+a.color+' 0%, rgba(0,0,0,0.15) 58%, rgba(0,0,0,0.45) 100%);"></div>'
-      + '<div class="aura-info">'
-      +   '<div class="aura-name">'+a.name+'</div>'
-      +   '<div class="aura-req">Requires level '+a.req+'</div>'
-      + '</div>'
-      + badge
-      + '</div>';
+      const unlocked = PD.level >= a.req;
+      const equipped  = PD.selectedAura === a.id;
+      let badge = equipped
+        ? '<span class="aura-badge equipped">EQUIPPED</span>'
+        : (!unlocked
+            ? '<span class="aura-badge locked">LOCKED · LV '+a.req+'</span>'
+            : '<span class="aura-badge unlocked">UNLOCK</span>');
+      return '<div class="aura-item '+(equipped?'equipped':'')+' '+(!unlocked?'locked':'')+'" onclick="selectAura(\''+a.id+'\')">'
+        + '<div class="aura-swatch" style="border-color:'+a.color+'; box-shadow:0 0 18px '+a.glow+'; background: radial-gradient(circle at 30% 30%, '+a.color+' 0%, rgba(0,0,0,0.15) 58%, rgba(0,0,0,0.45) 100%);"></div>'
+        + '<div class="aura-info"><div class="aura-name">'+a.name+'</div><div class="aura-req">Requires level '+a.req+'</div></div>'
+        + badge
+        + '</div>';
     }).join('');
   } catch(_) {}
 }
@@ -377,7 +387,7 @@ function startGame(){
     if(game){ game.destroy(); }
     game = new AuraGame();
     game.start();
-  } catch(_) {}
+  } catch(e) { console.warn('startGame error:', e); }
 }
 
 // ═══════════════════════════════════════════════════
@@ -385,80 +395,82 @@ function startGame(){
 // ═══════════════════════════════════════════════════
 class AuraGame {
   constructor(){
-    this.canvas = document.getElementById('game-canvas');
-    this.ctx = this.canvas.getContext('2d');
-    this.resize();
-    this.bindResize();
+    this.canvas  = document.getElementById('game-canvas');
+    this.ctx     = this.canvas.getContext('2d');
+    this.raf     = null;
+    this.running = false;
 
-    this.score = 0;
-    this.streak = 0;
+    this.score      = 0;
+    this.streak     = 0;
     this.bestStreak = 0;
-    this.perfects = 0;
-    this.sessionXp = 0;
-    this.missed = 0;
+    this.perfects   = 0;
+    this.sessionXp  = 0;
+    this.missed     = 0;
 
-    this.angle = 0;
+    this.angle     = 0;
     this.direction = 1;
 
-    this.arcStart = 0;
-    this.arcSize = 60;
+    this.arcStart      = 0;
+    this.arcSize       = 60;
     this.arcSizeTarget = 60;
 
     this.awakeMode = false;
 
-    this.currentState = 'NORMAL';
-    this.stateTimer = 0;
-    this.stateInterval = 12000;
-    this.burstClock = 0;
-    this.lastTime = null;
+    this.currentState  = 'NORMAL';
+    this.stateTimer    = 0;
+    this.stateInterval = rb(12000, 20000);
+    this.burstClock    = 0;
+    this.lastTime      = null;
 
-    this.glitchX = 0;
-    this.glitchY = 0;
+    this.glitchX       = 0;
+    this.glitchY       = 0;
     this.decoyArcStart = 180;
 
     this.burstSurvived = false;
-    this.decoyScored = false;
+    this.decoyScored   = false;
 
     this.particles = [];
     this.partTimer = 0;
-    this.shockwaves = [];
 
-    this._activePointerId = null;
-
-    this.slowMoTimer = 0;
+    this.slowMoTimer  = 0;
     this.slowMoFactor = 1;
 
     this.startingBest = PD.bestScore;
     this.newBestFired = false;
 
-    this.aura = AURAS_DEF.find(function(a){ return a.id===PD.selectedAura; }) || AURAS_DEF[0];
-
+    this.aura    = AURAS_DEF.find(function(a){ return a.id===PD.selectedAura; }) || AURAS_DEF[0];
     this.breathT = 0;
-    this.held = false;
+    this.held    = false;
 
-    this._tint = document.getElementById('state-tint');
-    this._burstOvl = document.getElementById('burst-overlay');
+    this._activePointerId = null;
+
+    this._tint      = document.getElementById('state-tint');
+    this._burstOvl  = document.getElementById('burst-overlay');
     this._indicator = document.getElementById('state-indicator');
     this._livesWrap = document.getElementById('lives-wrap');
-    this._holdRing = document.getElementById('hold-ring');
+    this._holdRing  = document.getElementById('hold-ring');
     this._multLabel = document.getElementById('hud-mult');
+
+    this._resize = () => this.resize();
+    window.addEventListener('resize', this._resize);
+    this.resize();
   }
 
   resize(){
     const size = Math.min(window.innerWidth * 0.92, window.innerHeight * 0.68, 520);
-    this.canvas.width = size;
+    this.canvas.width  = size;
     this.canvas.height = size;
     this.sz = size;
     this.cx = size/2;
     this.cy = size/2;
-    this.R = size * 0.43;
+    this.R  = size * 0.43;
     const hr = this._holdRing;
     if(hr){
       const d = this.R * 2 * 1.12;
-      hr.style.width = d+'px';
+      hr.style.width  = d+'px';
       hr.style.height = d+'px';
-      hr.style.left = ((this.sz - d)/2)+'px';
-      hr.style.top = ((this.sz - d)/2)+'px';
+      hr.style.left   = ((this.sz - d)/2)+'px';
+      hr.style.top    = ((this.sz - d)/2)+'px';
     }
   }
 
@@ -481,15 +493,11 @@ class AuraGame {
     this.raf = null;
     this.lastTime = null;
     this.unbindInput();
-    this.unbindResize();
-  }
-
-  bindResize(){
-    this._resize = () => this.resize();
-    window.addEventListener('resize', this._resize);
-  }
-  unbindResize(){
-    if(this._resize) window.removeEventListener('resize', this._resize);
+    window.removeEventListener('resize', this._resize);
+    if(this._tint) this._tint.style.opacity = '0';
+    if(this._burstOvl) this._burstOvl.classList.remove('active');
+    const gs = document.getElementById('game-screen');
+    if(gs) gs.classList.remove('awakened-mode');
   }
 
   bindInput(){
@@ -497,36 +505,34 @@ class AuraGame {
       if(this._activePointerId !== null) return;
       this._activePointerId = e.pointerId;
       this.held = true;
-      this._holdRing.classList.add('visible');
-      this.checkHit();
+      if(this._holdRing) this._holdRing.classList.add('visible');
       e.preventDefault();
     };
     this._pUp = e => {
       if(e.pointerId !== this._activePointerId) return;
       this._activePointerId = null;
       this.held = false;
-      this._holdRing.classList.remove('visible');
+      if(this._holdRing) this._holdRing.classList.remove('visible');
       this.checkHit();
     };
     this._pCancel = e => {
       if(e.pointerId !== this._activePointerId) return;
       this._activePointerId = null;
       this.held = false;
-      this._holdRing.classList.remove('visible');
-      this.checkHit();
+      if(this._holdRing) this._holdRing.classList.remove('visible');
     };
     window.addEventListener('pointerdown', this._pDown, {passive:false});
-    window.addEventListener('pointerup', this._pUp, {passive:false});
+    window.addEventListener('pointerup',   this._pUp,   {passive:false});
     window.addEventListener('pointercancel', this._pCancel, {passive:false});
   }
+
   unbindInput(){
-    window.removeEventListener('pointerdown', this._pDown);
-    window.removeEventListener('pointerup', this._pUp);
-    window.removeEventListener('pointercancel', this._pCancel);
+    if(this._pDown) window.removeEventListener('pointerdown', this._pDown);
+    if(this._pUp)   window.removeEventListener('pointerup',   this._pUp);
+    if(this._pCancel) window.removeEventListener('pointercancel', this._pCancel);
   }
 
   get lvl(){ return PD.level; }
-
   get baseSpeed(){ return Math.min(90 + this.lvl * 10, 300); }
   get arcBase(){ return Math.max(20, 60 - this.lvl * 3); }
 
@@ -538,16 +544,8 @@ class AuraGame {
     return [['NORMAL', 3], ['REVERSE', 1.5], ['SHRINK', 1.5], ['BURST', 1.3], ['DECOY', 0.6]];
   }
 
-  getStateIntervalRange(){
-    const lvl = this.lvl;
-    if(lvl <=  5) return [20000, 30000];
-    if(lvl <= 12) return [12000, 18000];
-    if(lvl <= 20) return [ 9500, 15000];
-    return [ 8000, 13000];
-  }
-
   newArc(){
-    this.arcStart = Math.random() * 360;
+    this.arcStart      = Math.random() * 360;
     this.arcSizeTarget = this.arcBase;
     if(this.currentState !== 'SHRINK') this.arcSize = this.arcSizeTarget;
     if(this.currentState === 'DECOY'){
@@ -564,8 +562,8 @@ class AuraGame {
       this.onPerfect();
     } else {
       const dStart = Math.min(Math.abs(a-s), 360-Math.abs(a-s));
-      const dEnd = Math.min(Math.abs(a-e), 360-Math.abs(a-e));
-      const dist = Math.min(dStart, dEnd);
+      const dEnd   = Math.min(Math.abs(a-e), 360-Math.abs(a-e));
+      const dist   = Math.min(dStart, dEnd);
       this.onMiss(dist);
     }
   }
@@ -575,12 +573,12 @@ class AuraGame {
     this.perfects++;
     if(this.streak > this.bestStreak) this.bestStreak = this.streak;
 
-    const mult = this.awakeMode ? 2 : 1;
+    const mult    = this.awakeMode ? 2 : 1;
     const streakB = Math.floor(this.streak/3);
-    const pts = (10 + streakB*5) * mult;
-    const xpGain = (2 + streakB) * mult;
+    const pts     = (10 + streakB*5) * mult;
+    const xpGain  = (2 + streakB) * mult;
 
-    this.score += pts;
+    this.score     += pts;
     this.sessionXp += xpGain;
 
     const leveled = addXP(xpGain);
@@ -593,7 +591,7 @@ class AuraGame {
     }
     if(this.streak === 3 || this.streak === 5 || this.streak === 7 || this.streak === 10){
       missionCompleted = updateMissionProgress('streak', 1) || missionCompleted;
-      if(dailyMission.id === 'streak' && this.streak >= dailyMission.target && !dailyMission.done){
+      if(dailyMission && dailyMission.id === 'streak' && this.streak >= dailyMission.target && !dailyMission.done){
         dailyMission.progress = dailyMission.target;
         dailyMission.done = true;
         saveMission();
@@ -615,25 +613,26 @@ class AuraGame {
     if(this.streak >= 5 && !this.awakeMode){
       this.awakeMode = true;
       this.showAwakened();
-      document.getElementById('game-screen').classList.add('awakened-mode');
+      const gs = document.getElementById('game-screen');
+      if(gs) gs.classList.add('awakened-mode');
     }
   }
 
   onMiss(dist){
     this.missed++;
-    this.streak = 0;
+    this.streak    = 0;
     this.awakeMode = false;
-    document.getElementById('game-screen').classList.remove('awakened-mode');
+    const gs = document.getElementById('game-screen');
+    if(gs) gs.classList.remove('awakened-mode');
 
     const isClose = typeof dist === 'number' && dist <= 15;
-
     this.updateHUD();
     this.renderLives();
 
     if(isClose){
-      this.showFeedback('CLOSE', dist);
+      this.showFeedback('CLOSE');
       const t = 1 - (dist / 15);
-      this.slowMoTimer = 0.2 + t * 0.1;
+      this.slowMoTimer  = 0.2 + t * 0.1;
       this.slowMoFactor = 0.25;
     } else {
       this.showFeedback('MISS');
@@ -648,25 +647,28 @@ class AuraGame {
 
   gameOver(){
     this.running = false;
-    cancelAnimationFrame(this.raf);
+    if(this.raf) cancelAnimationFrame(this.raf);
+    this.raf = null;
     this.unbindInput();
-    document.getElementById('game-screen').classList.remove('awakened-mode');
-    this._tint.style.opacity = '0';
-    this._burstOvl.classList.remove('active');
+    const gs = document.getElementById('game-screen');
+    if(gs) gs.classList.remove('awakened-mode');
+    if(this._tint) this._tint.style.opacity = '0';
+    if(this._burstOvl) this._burstOvl.classList.remove('active');
 
     const isNewBest = this.score > 0 && this.score >= PD.bestScore;
     submitScore(this.score);
     submitGlobalScore(this.score);
 
-    document.getElementById('go-score').textContent = this.score.toLocaleString();
-    document.getElementById('go-streak').textContent = this.bestStreak;
-    document.getElementById('go-perfects').textContent = this.perfects;
-    document.getElementById('go-level').textContent = PD.level;
-    document.getElementById('go-xp').textContent = '+'+this.sessionXp+' XP earned';
-    document.getElementById('go-best').textContent = 'Best: '+PD.bestScore.toLocaleString();
+    const setEl = function(id, val){ const el = document.getElementById(id); if(el) el.textContent = val; };
+    setEl('go-score',    this.score.toLocaleString());
+    setEl('go-streak',   this.bestStreak);
+    setEl('go-perfects', this.perfects);
+    setEl('go-level',    PD.level);
+    setEl('go-xp',       '+'+this.sessionXp+' XP earned');
+    setEl('go-best',     'Best: '+PD.bestScore.toLocaleString());
 
     const nb = document.getElementById('go-new-best');
-    nb.style.display = isNewBest ? 'inline-block' : 'none';
+    if(nb) nb.style.display = isNewBest ? 'inline-block' : 'none';
 
     document.body.classList.remove('game-active');
     document.body.style.zoom = '1';
@@ -691,17 +693,13 @@ class AuraGame {
     if(this.slowMoTimer > 0){
       this.slowMoTimer -= dtS;
       dtS *= this.slowMoFactor;
-      if(this.slowMoTimer <= 0){
-        this.slowMoTimer = 0;
-        this.slowMoFactor = 1;
-      }
+      if(this.slowMoTimer <= 0){ this.slowMoTimer = 0; this.slowMoFactor = 1; }
     }
 
     this.stateTimer += dt;
     if(this.stateTimer >= this.stateInterval){
-      this.stateTimer = 0;
-      const range = this.getStateIntervalRange();
-      this.stateInterval = rb(range[0], range[1]);
+      this.stateTimer    = 0;
+      this.stateInterval = rb(10000, 18000);
       this.switchState();
     }
 
@@ -714,7 +712,7 @@ class AuraGame {
       }
     }
 
-    let speed = this.baseSpeed;
+    let speed = this.baseSpeed * (this.awakeMode ? 1.4 : 1);
     if(this.currentState === 'BURST'){
       const bt = (this.burstClock % 1200)/1200;
       speed *= 1 + Math.sin(bt * Math.PI*2) * 0.65;
@@ -747,46 +745,372 @@ class AuraGame {
 
     this.particles = this.particles.filter(function(p){
       p.life -= dtS;
-      p.x += p.vx*dtS;
-      p.y += p.vy*dtS;
+      p.x    += p.vx * dtS;
+      p.y    += p.vy * dtS;
+      p.vy   += 50 * dtS;
       return p.life > 0;
-    });
-
-    this.shockwaves = this.shockwaves.filter(function(sw){
-      sw.t += dtS;
-      return sw.t < sw.maxT;
     });
   }
 
   draw(){
-    const ctx = this.ctx;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-    ctx.clearRect(0,0,w,h);
+    const {ctx, cx, cy, R, sz} = this;
+    ctx.clearRect(0, 0, sz, sz);
+
+    ctx.save();
+    ctx.translate(cx + this.glitchX, cy + this.glitchY);
+
+    // Breathing glow ring
+    const breath = 0.5 + 0.5*Math.sin(this.breathT * 1.1);
+    const glowR  = R + 4 + breath*9;
+    const grad   = ctx.createRadialGradient(0,0, R-6, 0,0, glowR+22);
+    grad.addColorStop(0, stateRgba(this.currentState, 0.35 + breath*0.1));
+    grad.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(0,0, glowR+22, 0, Math.PI*2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Outer ring
+    ctx.beginPath();
+    ctx.arc(0,0, R, 0, Math.PI*2);
+    ctx.strokeStyle = stateRgba(this.currentState, 0.28 + breath*0.14);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Inner ring
+    ctx.beginPath();
+    ctx.arc(0,0, R-14, 0, Math.PI*2);
+    ctx.strokeStyle = stateRgba(this.currentState, 0.08);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Tick marks
+    for(let t=0; t<12; t++){
+      const tr    = (t*30 - 90) * Math.PI/180;
+      const inner = R - 10;
+      const outer = R + (t%3===0 ? 6 : 3);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(tr)*inner, Math.sin(tr)*inner);
+      ctx.lineTo(Math.cos(tr)*outer, Math.sin(tr)*outer);
+      ctx.strokeStyle = stateRgba(this.currentState, t%3===0 ? 0.25 : 0.1);
+      ctx.lineWidth   = t%3===0 ? 1.5 : 1;
+      ctx.stroke();
+    }
+
+    // Target arc
+    this.drawArc(ctx, R);
+
+    // Decoy arc
+    if(this.currentState === 'DECOY'){
+      const flicker = 0.18 + 0.12*Math.sin(Date.now()/140);
+      ctx.globalAlpha = flicker;
+      this.drawDecoyArc(ctx, R);
+      ctx.globalAlpha = 1;
+    }
+
+    // Pointer
+    this.drawPointer(ctx, R);
+
+    // Centre dot
+    ctx.beginPath();
+    ctx.arc(0,0, 4, 0, Math.PI*2);
+    ctx.fillStyle  = stateRgba(this.currentState, 0.45);
+    ctx.shadowColor = stateRgba(this.currentState, 1);
+    ctx.shadowBlur  = 8;
+    ctx.fill();
+    ctx.shadowBlur  = 0;
+
+    ctx.restore();
+
+    this.drawParticles(ctx);
   }
 
-  updateHUD(){}
-  renderLives(){}
-  initBestChase(){}
-  bindInput(){}
-  unbindInput(){}
-  showLevelUp(){}
-  showMissionComplete(){}
-  showNewBest(){}
-  showAwakened(){}
-  showFeedback(){}
-  spawnPerfectParticles(){}
-  shakeScreen(){}
-  switchState(){}
-  spawnAmbientParticle(){}
+  drawArc(ctx, R){
+    const s  = d2r(this.arcStart - 90);
+    const e  = d2r(this.arcStart + this.arcSize - 90);
+    const ac = this.aura.arc;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0,0, R, s, e);
+    ctx.strokeStyle = ac;
+    ctx.lineWidth   = 14;
+    ctx.lineCap     = 'round';
+    ctx.shadowColor = ac;
+    ctx.shadowBlur  = 22;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0,0, R, s, e);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth   = 3;
+    ctx.shadowBlur  = 6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawDecoyArc(ctx, R){
+    const s = d2r(this.decoyArcStart - 90);
+    const e = d2r(this.decoyArcStart + this.arcSize - 90);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0,0, R, s, e);
+    ctx.strokeStyle = '#ff6633';
+    ctx.lineWidth   = 11;
+    ctx.lineCap     = 'round';
+    ctx.shadowColor = '#ff6633';
+    ctx.shadowBlur  = 14;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawPointer(ctx, R){
+    const rad = d2r(this.angle - 90);
+    const px  = Math.cos(rad)*R;
+    const py  = Math.sin(rad)*R;
+
+    // Trail
+    for(let i=1; i<=7; i++){
+      const ta = this.angle - this.direction*i*5.5;
+      const tr = d2r(ta - 90);
+      ctx.beginPath();
+      ctx.arc(Math.cos(tr)*R, Math.sin(tr)*R, Math.max(0.5, 3.5-i*0.4), 0, Math.PI*2);
+      ctx.fillStyle = stateRgba(this.currentState, 0.055*(8-i));
+      ctx.fill();
+    }
+
+    // Outer ring
+    ctx.beginPath();
+    ctx.arc(px, py, 13, 0, Math.PI*2);
+    ctx.strokeStyle = stateRgba(this.currentState, 0.2);
+    ctx.lineWidth   = 2;
+    ctx.stroke();
+
+    // White dot
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI*2);
+    ctx.fillStyle  = '#fff';
+    ctx.shadowColor = stateRgba(this.currentState, 1);
+    ctx.shadowBlur  = 20;
+    ctx.fill();
+    ctx.shadowBlur  = 0;
+
+    // Colour core
+    ctx.beginPath();
+    ctx.arc(px, py, 5, 0, Math.PI*2);
+    ctx.fillStyle = stateRgba(this.currentState, 1);
+    ctx.fill();
+  }
+
+  drawParticles(ctx){
+    this.particles.forEach(function(p){
+      const a = p.life/p.maxLife;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r*a, 0, Math.PI*2);
+      ctx.fillStyle   = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur  = 5;
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  switchState(){
+    const pool = this.getStatePool();
+    const total = pool.reduce(function(s,e){ return s+e[1]; }, 0);
+    let r = Math.random()*total;
+    let next = 'NORMAL';
+    for(const [st, wt] of pool){ r -= wt; if(r <= 0){ next = st; break; } }
+    if(next === this.currentState){
+      next = pool[0][0] === this.currentState ? (pool[1]||pool[0])[0] : pool[0][0];
+    }
+
+    const flash = document.getElementById('state-flash');
+    if(flash){ flash.style.background = stateRgba(next, 1); flash.classList.remove('flash'); void flash.offsetWidth; flash.classList.add('flash'); }
+
+    const popup = document.getElementById('state-name-popup');
+    if(popup){ popup.textContent = next; popup.style.color = stateRgba(next, 1); popup.classList.remove('show'); void popup.offsetWidth; popup.classList.add('show'); }
+
+    if(this._tint){
+      if(next === 'REVERSE'){ this._tint.style.background = '#ff0044'; this._tint.style.opacity = '0.06'; }
+      else { this._tint.style.opacity = '0'; }
+    }
+
+    if(this._burstOvl){
+      if(next === 'BURST') this._burstOvl.classList.add('active');
+      else this._burstOvl.classList.remove('active');
+    }
+
+    this.currentState = next;
+    this.burstClock   = 0;
+    if(next !== 'BURST') this.burstSurvived = false;
+
+    if(this._indicator){
+      this._indicator.textContent       = next;
+      this._indicator.style.color       = stateRgba(next, 1);
+      this._indicator.style.borderColor = stateRgba(next, 0.35);
+    }
+
+    if(next === 'SHRINK') this.arcSize = this.arcSizeTarget;
+    if(next === 'DECOY')  this.decoyArcStart = (this.arcStart + 90 + Math.random()*80) % 360;
+    if(next === 'BURST')  this.spawnShockwave();
+    if(next === 'DECOY' && Math.random() < 0.55) this.triggerScanline();
+  }
+
+  triggerScanline(){
+    const sl = document.getElementById('scanline');
+    if(!sl) return;
+    sl.classList.remove('scanning');
+    void sl.offsetWidth;
+    sl.classList.add('scanning');
+  }
+
+  showFeedback(type){
+    const el = document.getElementById('feedback-text');
+    if(!el) return;
+    el.textContent = type === 'PERFECT' ? 'PERFECT!' : (type === 'CLOSE' ? 'CLOSE!' : 'MISS');
+    el.className   = '';
+    void el.offsetWidth;
+    el.className   = type === 'PERFECT' ? 'show-perfect' : (type === 'CLOSE' ? 'show-close' : 'show-miss');
+  }
+
+  shakeScreen(){
+    const gs = document.getElementById('game-screen');
+    if(!gs) return;
+    gs.classList.remove('screen-shake');
+    void gs.offsetWidth;
+    gs.classList.add('screen-shake');
+    setTimeout(function(){ if(gs) gs.classList.remove('screen-shake'); }, 320);
+  }
+
+  showAwakened(){
+    const el = document.getElementById('awakened-banner');
+    if(!el) return;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+
+  showLevelUp(){
+    const el = document.getElementById('level-up-popup');
+    if(!el) return;
+    el.textContent = '⬆ LEVEL '+PD.level;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+
+  showNewBest(){
+    const el = document.getElementById('new-best-banner');
+    if(!el) return;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+
+  showMissionComplete(){
+    try {
+      const el  = document.getElementById('mission-popup');
+      const mb  = document.getElementById('mp-body');
+      const mxp = document.getElementById('mp-xp');
+      if(!el) return;
+      if(mb)  mb.textContent  = dailyMission ? (dailyMission.title || dailyMission.desc || '') : '';
+      if(mxp) mxp.textContent = '+'+(dailyMission ? (dailyMission.xp || dailyMission.xpReward || 0) : 0)+' XP';
+      el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+      const reward = dailyMission ? (dailyMission.xp || dailyMission.xpReward || 0) : 0;
+      if(reward > 0){
+        const leveled = addXP(reward);
+        this.sessionXp += reward;
+        if(leveled) setTimeout(() => this.showLevelUp(), 600);
+      }
+    } catch(_) {}
+  }
+
+  initBestChase(){
+    const wrap = document.getElementById('hud-best-chase');
+    const val  = document.getElementById('hud-best-chase-value');
+    if(!wrap) return;
+    if(PD.bestScore > 0){
+      wrap.style.display = 'flex';
+      if(val) val.textContent = PD.bestScore.toLocaleString();
+    } else {
+      wrap.style.display = 'none';
+    }
+  }
+
+  updateHUD(){
+    const setEl = function(id, v){ const el = document.getElementById(id); if(el) el.textContent = v; };
+    setEl('hud-score',  this.score.toLocaleString());
+    setEl('hud-streak', this.streak);
+    if(this._multLabel){
+      this._multLabel.textContent = this.awakeMode
+        ? '×2 AWAKENED'
+        : (this.streak >= 3 ? '×'+(1+Math.floor(this.streak/3)*0.5)+' MULTI' : '');
+    }
+  }
+
+  renderLives(){
+    const wrap = this._livesWrap;
+    if(!wrap) return;
+    wrap.innerHTML = '';
+    for(let i=0; i<MAX_MISSES; i++){
+      const d = document.createElement('div');
+      d.className = 'life-dot' + (i < this.missed ? ' lost' : '');
+      wrap.appendChild(d);
+    }
+  }
+
+  spawnPerfectParticles(){
+    for(let i=0; i<16; i++){
+      const ang = Math.random()*Math.PI*2;
+      const spd = 55 + Math.random()*90;
+      this.particles.push({
+        x: this.cx, y: this.cy,
+        vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd - 35,
+        color: i%3===0 ? this.aura.arc : this.aura.color,
+        r: 2.5 + Math.random()*3, life: 0.55+Math.random()*0.3, maxLife: 0.85,
+      });
+    }
+  }
+
+  spawnAmbientParticle(){
+    const ang = Math.random()*Math.PI*2;
+    const r   = this.R*(0.5+Math.random()*0.45);
+    this.particles.push({
+      x: this.cx + Math.cos(ang)*r,
+      y: this.cy + Math.sin(ang)*r,
+      vx: (Math.random()-0.5)*28, vy: -18-Math.random()*28,
+      color: '#ffd700',
+      r: 1.5+Math.random()*2, life: 0.75+Math.random()*0.4, maxLife: 1.15,
+    });
+  }
+
+  spawnShockwave(){
+    const ctx = this.ctx;
+    const cx  = this.cx;
+    const cy  = this.cy;
+    const maxR = this.R + 50;
+    let radius = 0;
+    const step = () => {
+      radius += 9;
+      if(radius > maxR) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.beginPath();
+      ctx.arc(0,0, radius, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(255,165,0,'+(0.65*(1-radius/maxR))+')';
+      ctx.lineWidth   = 3;
+      ctx.stroke();
+      ctx.restore();
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
 }
 
+// ═══════════════════════════════════════════════════
+//  SHARE
+// ═══════════════════════════════════════════════════
 function shareScore(){
   try {
     const scoreEl = document.getElementById('go-score');
-    const score = scoreEl ? scoreEl.textContent : '0';
-    const name  = localStorage.getItem('player_name') || 'Player';
-    const text  = name+' scored '+score+' in Aura Circle! Can you beat me? 🎯';
+    const score   = scoreEl ? scoreEl.textContent : '0';
+    const name    = localStorage.getItem('player_name') || 'Player';
+    const text    = name+' scored '+score+' in Aura Circle! Can you beat me? 🎯';
     if(navigator.share){
       navigator.share({ title:'Aura Circle', text: text, url: location.href }).catch(function(){});
     } else {
@@ -805,18 +1129,21 @@ function flashShareBtn(msg){
   setTimeout(function(){ btn.textContent = orig; }, 1800);
 }
 
+// ═══════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════
 function d2r(d){ return d*Math.PI/180; }
 function norm360(a){ return ((a%360)+360)%360; }
 function rb(a,b){ return a+Math.random()*(b-a); }
 
+// ═══════════════════════════════════════════════════
+//  INIT — after DOM ready
+// ═══════════════════════════════════════════════════
 function initApp(){
   try {
     document.body.classList.remove('game-active');
-    const playBtn = document.querySelector('.btn.btn-primary');
-    if(playBtn && !playBtn.dataset.bound){
-      playBtn.dataset.bound = '1';
-      playBtn.addEventListener('click', startGame);
-    }
+    applyAuraCSS(PD.selectedAura);
+
     const modal = document.getElementById('name-modal');
     if(modal && !PLAYER_NAME){
       modal.style.display = 'flex';
@@ -824,7 +1151,7 @@ function initApp(){
     } else if(PLAYER_NAME){
       registerPlayer(PLAYER_NAME);
     }
-    applyAuraCSS(PD.selectedAura);
+
     refreshHome();
   } catch(_) {}
 }
@@ -837,7 +1164,6 @@ if(document.readyState === 'loading'){
 
 if('serviceWorker' in navigator){
   window.addEventListener('load', function(){
-    navigator.serviceWorker.register('/service-worker.js')
-      .catch(function(){});
+    navigator.serviceWorker.register('/service-worker.js').catch(function(){});
   });
 }
